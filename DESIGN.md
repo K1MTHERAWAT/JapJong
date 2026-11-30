@@ -116,17 +116,18 @@
 
 ## 3. Sidebar & Dark Mode Selector Specification
 
-### 3.1 โครงสร้างและสีของ Sidebar (`apps/web/src/components/Sidebar.tsx`)
-- **พื้นหลัง Sidebar:**
-  - Light Mode: `bg-[#FBFCFA]` ขอบ `border-line-soft`
-  - Dark Mode: `dark:bg-bg` (`#0D0F1A`) ขอบ `dark:lg:border-line` (`#2B334A`)
+### 3.1 โครงสร้างและสีของ Sidebar (`apps/web/src/components/shell.tsx` & `globals.css`)
+- **ตำแหน่งและพฤติกรรม:** แถบเมนู Sidebar ตรึงอยู่ฝั่งซ้ายเสมอ (`.japjong-left-sidebar aside`) สำหรับทุกบทบาทและขนาดหน้าจอ รองรับการกดย่อ/ขยาย (`sidebar-toggle-btn`) พร้อมคงสถานะข้ามหน้า และซ่อนแถบ Scrollbar (`scrollbar-width: none`) โดยยังเลื่อนด้วยลูกกลิ้งเมาส์ได้
+- **พื้นหลัง Sidebar (โทน Royal Navy & Emerald):**
+  - Light Mode: พื้นหลัง `#132038` ขอบ `#1E3152` ตัวอักษรหลัก `#F8FAFC` ตัวอักษรรอง `#E2E8F0`
+  - Dark Mode: พื้นหลัง `#0B1120` ขอบ `#1E293B` พื้นผิว Hover `#162033`
 - **รายการเมนูและไอคอน:**
-  - สถานะปกติ: ใช้ `text-ink-soft` (`#D8DEE9` สีขาวอมเทาใน Dark Mode) เมื่อชี้เมาส์ใช้ `hover:bg-hover hover:text-ink`
-  - สถานะที่เลือก (`aria-[current=page]`): ใช้พื้นหลัง `bg-brand-tint` (`#17322D`) ข้อความและไอคอน `text-brand-ink` (`#4ADE80`) พร้อมกรอบเรืองแสงบาง `dark:aria-[current=page]:ring-1 dark:aria-[current=page]:ring-brand/40`
-- **เส้นแบ่งกลุ่มเมนู (Divider):**
-  - แบ่งกลุ่มหมวดหมู่เมนูด้วย `border-t border-[#CDD5E0] dark:border-line` (`#2B334A`)
+  - สถานะปกติ: ตัวอักษรและไอคอนโทนสว่างบนพื้นกรมท่า (`#E2E8F0`) พร้อมระยะห่างแนวตั้งที่กระชับ (`padding: 8px`)
+  - สถานะที่เลือก (`button[data-active="true"]`): พื้นหลัง `rgba(74, 222, 128, 0.15)` (`--rgb-brand-tint: 23 50 45`) พร้อมข้อความและไอคอนสีเขียวมรกตสว่าง `#4ADE80`
+- **หัวข้อหมวดหมู่และเส้นแบ่งกลุ่มเมนู:**
+  - แสดงหัวข้อหมวดหมู่ (`.sidebar-section-marker`) ด้วยฟอนต์ `11px` ตัวหนา สี `#94A3B8` (ไม่สามารถคลิกได้) และเส้นแบ่งกลุ่ม `hr` ระยะขอบ `5px 0`
 - **ปุ่มออกจากระบบ (Logout Button):**
-  - แสดงที่ส่วนท้ายของ Sidebar ด้วยไอคอน `LogOut` และข้อความ `"ออกจากระบบ"` ใช้สี `text-danger-fg` (`#F2A6A6` สีชมพูอมแดงซอฟต์ใน Dark Mode ตามภาพตัวอย่าง) และ `hover:bg-danger-bg/60`
+  - แสดงที่ส่วนท้ายของ Sidebar ด้วยไอคอน `LogOut` และข้อความ `"ออกจากระบบ"` ใช้สีชมพูอมแดงซอฟต์ (`#FCA5A5` ใน Light Mode Sidebar และ `#F2A6A6` ใน Dark Mode Sidebar)
 
 ### 3.2 ตัวเลือกโหมดสี (Dark Mode Selector Card)
 แสดงผลในหน้า `จัดการบัญชีส่วนตัว (/account)`:
@@ -197,8 +198,9 @@
        | `RICH_MENU_ACTION_LABEL` (ชื่อปุ่มเมนู LINE) | `20` | ป้ายกำกับปุ่มกดใน Rich Menu และ Flex Card |
      - **ตัวนับจำนวนตัวอักษร (`<NameLengthBadge />`):** แสดงตัวนับแบบเรียลไทม์มุมขวาบนของช่องกรอก เช่น `25/40` ด้วยฟอนต์ `font-mono tabular-nums`
      - **การป้องกันและแจ้งเตือนเมื่อครบขีดจำกัด (`<NameLimitWarning />`):** เมื่อกรอกครบจำนวนสูงสุด ระบบจะบล็อกการพิมพ์/วางข้อความเกินขนาด เปลี่ยนสีขอบและตัวนับเป็นโทนแจ้งเตือน (`text-warn-fg`, `border-warn-fg`) และแสดงข้อความ `"ถึงขีดจำกัดความยาวสูงสุดแล้ว (40/40 ตัวอักษร)"`
-3. **Tables (`.jw-table` & Native Tables):**
+3. **Tables (`.jw-table` & Native Tables) & Responsive Layout:**
    - หัวตารางใช้ `bg-surface-muted/70` (`#1D2436`) เส้นคั่นแถวใช้ `divide-line` (`#2B334A`) และเมื่อชี้เมาส์ใช้ `hover:bg-hover`
+   - ป้องกันหัวตารางถูกบีบหักทีละตัวอักษรด้วย `table th { white-space: nowrap; }`, `.jw-card { min-width: 0; }`, และ Container-Query Helpers (`.cq-shell` / `container-type: inline-size`) เพื่อรองรับการย่อ/ขยาย Sidebar ได้อย่างสมบูรณ์ทุกขนาดหน้าจอ
 4. **Modals & Popovers:**
    - พื้นหลังการ์ดโมดอลใช้ `bg-surface` (`#151926`) ขอบ `border-line` (`#2B334A`) พร้อมฉากหลังเบลอ `bg-ink/50 backdrop-blur-[2px]`
 
