@@ -181,6 +181,8 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   private seq = { BK: 0, BR: 0, RP: 0, n: 0, l: 0, u: 100, v: 100, e: 100 };
   private resetCronTimer?: NodeJS.Timeout;
   private lastDemoResetDateUtc?: string;
+  private lastDbSyncAt = 0;
+  private dbSyncPromise: Promise<void> | null = null;
   dbAvailable = false;
   lastDbError?: string;
   private memorySessions = new Map<string, { accountId: string; expiresAt: Date }>();
@@ -405,6 +407,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
         });
       }
       await this.loadFromDatabase();
+      this.lastDbSyncAt = Date.now();
       if (process.env.ENABLE_NIGHTLY_DEMO_RESET === 'true') {
         const bkkNow = this.getBangkokTime();
         this.lastDemoResetDateUtc = new Date(bkkNow.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -686,6 +689,25 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
       }
       this.seq[prefix] = Math.max(this.seq[prefix], maxVal);
     }
+  }
+
+  /** ซิงค์ข้อมูลจาก PostgreSQL ใหม่เมื่อรันแบบ Serverless หลาย instance */
+  async syncFromDatabaseIfNeeded(maxAgeMs = 500): Promise<void> {
+    if (!this.dbAvailable || process.env.VERCEL !== '1') return;
+    if (Date.now() - this.lastDbSyncAt < maxAgeMs) return;
+    if (!this.dbSyncPromise) {
+      this.dbSyncPromise = this.loadFromDatabase()
+        .then(() => {
+          this.lastDbSyncAt = Date.now();
+        })
+        .catch((err) => {
+          this.logger.warn('Serverless DB cache sync failed:', err?.message || err);
+        })
+        .finally(() => {
+          this.dbSyncPromise = null;
+        });
+    }
+    await this.dbSyncPromise;
   }
 
   /** ล้างข้อมูลใน PostgreSQL และ Seed ข้อมูลตัวอย่างเริ่มต้นใหม่ทั้งหมด */

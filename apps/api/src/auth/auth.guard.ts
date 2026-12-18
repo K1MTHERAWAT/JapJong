@@ -170,8 +170,12 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
     }
 
-    // 4. ค้นหาบัญชีผู้ใช้จาก accountId ในเซสชัน
-    const user = this.db.accounts.find((a) => a.id === session.accountId);
+    // 4. ค้นหาบัญชีผู้ใช้จาก accountId ในเซสชัน (ถ้าไม่พบในแคชของ Serverless instance ให้ซิงค์จาก DB)
+    let user = this.db.accounts.find((a) => a.id === session.accountId);
+    if (!user && process.env.VERCEL === '1') {
+      await this.db.syncFromDatabaseIfNeeded(0);
+      user = this.db.accounts.find((a) => a.id === session.accountId);
+    }
     if (!user || user.active === false) {
       // หากบัญชีถูกระงับ ให้เพิกถอน Token ทันที
       await this.db.revokeSession(token);
