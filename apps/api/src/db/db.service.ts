@@ -676,7 +676,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
       }
       const key = `${prefix}-${buddhistYear}`;
       await this.prisma.$executeRawUnsafe(
-        `INSERT INTO "sequences" ("key", "value") VALUES ($1, $2) ON CONFLICT ("key") DO NOTHING`,
+        `INSERT INTO "sequences" ("key", "value", "updated_at") VALUES ($1, $2, CURRENT_TIMESTAMP) ON CONFLICT ("key") DO NOTHING`,
         key,
         maxVal,
       );
