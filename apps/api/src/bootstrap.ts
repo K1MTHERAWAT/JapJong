@@ -6,7 +6,6 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import * as express from 'express';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 /**
  * โหลดค่าจากไฟล์ .env ในโฟลเดอร์ apps/api และโปรเจกต์หลัก (สำหรับการรันแบบ Local/Standalone)
@@ -125,44 +124,53 @@ export async function createApp(): Promise<NestExpressApplication> {
   });
 
   // ตั้งค่า OpenAPI Interactive (Swagger UI) สำหรับทดสอบ API
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('JapJong API Documentation')
-    .setDescription(
-      'ระบบบริหารจัดการขอใช้สถานที่ราชการ ขอยืม–คืนครุภัณฑ์ แจ้งซ่อมบำรุง และระบบแจ้งเตือน LINE Official Account — ระบบจับจอง (JapJong)',
-    )
-    .setVersion('1.0.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'Token',
-        name: 'Authorization',
-        description: 'กรอก Session Token (เช่น ได้จาก POST /api/auth/login)',
-        in: 'header',
-      },
-      'bearer',
-    )
-    .addTag('Authentication', 'เข้าสู่ระบบ, ลงทะเบียน, LINE Login, และจัดการโปรไฟล์')
-    .addTag('Requests', 'คำขอจองสถานที่, ยืม-คืนครุภัณฑ์, แจ้งซ่อมบำรุง และการลงนาม')
-    .addTag('Notifications', 'ศูนย์การแจ้งเตือน, การตั้งค่าช่องทางรับแจ้งเตือน, และ LINE OA Push Message')
-    .addTag('Resources', 'ข้อมูลสถานที่และครุภัณฑ์ ตรวจสอบคิวว่างและสต็อก')
-    .addTag('Documents', 'การตรวจสอบเอกสารราชการอิเล็กทรอนิกส์ด้วย QR Code')
-    .addTag('Admin', 'ภาพรวมระบบ จัดการบัญชีผู้ใช้งาน สิทธิ์ และ Logs')
-    .build();
+  // ใช้ native dynamic import() เพื่อรองรับ @nestjs/swagger v12 (ESM) บน Vercel Serverless Runtime
+  try {
+    const { DocumentBuilder, SwaggerModule } = await (Function(
+      'return import("@nestjs/swagger")',
+    )() as Promise<typeof import('@nestjs/swagger')>);
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('JapJong API Documentation')
+      .setDescription(
+        'ระบบบริหารจัดการขอใช้สถานที่ราชการ ขอยืม–คืนครุภัณฑ์ แจ้งซ่อมบำรุง และระบบแจ้งเตือน LINE Official Account — ระบบจับจอง (JapJong)',
+      )
+      .setVersion('1.0.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'Token',
+          name: 'Authorization',
+          description: 'กรอก Session Token (เช่น ได้จาก POST /api/auth/login)',
+          in: 'header',
+        },
+        'bearer',
+      )
+      .addTag('Authentication', 'เข้าสู่ระบบ, ลงทะเบียน, LINE Login, และจัดการโปรไฟล์')
+      .addTag('Requests', 'คำขอจองสถานที่, ยืม-คืนครุภัณฑ์, แจ้งซ่อมบำรุง และการลงนาม')
+      .addTag('Notifications', 'ศูนย์การแจ้งเตือน, การตั้งค่าช่องทางรับแจ้งเตือน, และ LINE OA Push Message')
+      .addTag('Resources', 'ข้อมูลสถานที่และครุภัณฑ์ ตรวจสอบคิวว่างและสต็อก')
+      .addTag('Documents', 'การตรวจสอบเอกสารราชการอิเล็กทรอนิกส์ด้วย QR Code')
+      .addTag('Admin', 'ภาพรวมระบบ จัดการบัญชีผู้ใช้งาน สิทธิ์ และ Logs')
+      .build();
 
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, swaggerDocument, {
-    customSiteTitle: 'JapJong API · OpenAPI Interactive',
-    customCss: `
-      .swagger-ui .topbar { background-color: #047857; }
-      .swagger-ui .topbar .topbar-wrapper a span { display: inline-block; font-weight: bold; }
-    `,
-    swaggerOptions: {
-      persistAuthorization: true,
-      filter: true,
-      tagsSorter: 'alpha',
-    },
-  });
+    const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, swaggerDocument, {
+      customSiteTitle: 'JapJong API · OpenAPI Interactive',
+      customCss: `
+        .swagger-ui .topbar { background-color: #047857; }
+        .swagger-ui .topbar .topbar-wrapper a span { display: inline-block; font-weight: bold; }
+      `,
+      swaggerOptions: {
+        persistAuthorization: true,
+        filter: true,
+        tagsSorter: 'alpha',
+      },
+    });
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('Swagger UI setup skipped:', err instanceof Error ? err.message : err);
+  }
 
   return app;
 }
