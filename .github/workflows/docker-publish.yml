@@ -59,3 +59,34 @@ jobs:
             NEXT_PUBLIC_REGISTRATION_OPEN=${{ vars.NEXT_PUBLIC_REGISTRATION_OPEN || 'true' }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  deploy:
+    name: Auto-Deploy to VM
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy to Linux VM via SSH
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_PORT: ${{ secrets.VM_PORT }}
+        shell: bash
+        run: |
+          if [ -z "$VM_HOST" ] || [ -z "$VM_USER" ] || [ -z "$VM_SSH_KEY" ]; then
+            echo "Skipping deploy: VM_HOST, VM_USER, or VM_SSH_KEY secret is not configured."
+            exit 0
+          fi
+
+          PORT="${VM_PORT:-22}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/vm_deploy_key
+          chmod 600 ~/.ssh/vm_deploy_key
+          ssh-keyscan -p "$PORT" -H "$VM_HOST" >> ~/.ssh/known_hosts
+
+          scp -P "$PORT" -i ~/.ssh/vm_deploy_key docker-compose.prod.yml "$VM_USER@$VM_HOST:~/intern/JapJong/docker-compose.prod.yml"
+          ssh -p "$PORT" -i ~/.ssh/vm_deploy_key "$VM_USER@$VM_HOST" "cd ~/intern/JapJong && docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d && docker image prune -f"
+
