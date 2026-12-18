@@ -107,21 +107,9 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   verifications: DocumentVerification[] = [];
   scanLogs: DocumentScanLog[] = [];
   paymentSettings: PaymentSettings = {
-    accounts: [
-      {
-        id: 'pa-default',
-        bankName: 'ธนาคารกรุงไทย (KTB)',
-        accountNo: '678-0-12345-6',
-        accountName: 'องค์การบริหารส่วนตำบล (เงินรายได้)',
-        promptpayId: '099-4-00012-3456',
-        qrImageUrl: '',
-        purpose: 'ค่าบริการสถานที่และอุปกรณ์',
-        isDefault: true,
-        enabled: true,
-      },
-    ],
-    cashEnabled: true,
-    cashCounterLocation: 'กองคลัง ชั้น 1 ที่ทำการ อบต. (จ.–ศ. 08:30–16:30 น.)',
+    accounts: [],
+    cashEnabled: false,
+    cashCounterLocation: '',
     receiptPrefix: 'RC',
     paymentDeadlineHours: 48,
   };

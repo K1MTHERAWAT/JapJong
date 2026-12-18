@@ -66,10 +66,10 @@ export default function StaffPaymentSettingsPage() {
       id: `pa-${Date.now()}`,
       bankName: BANK_OPTIONS[0],
       accountNo: '',
-      accountName: 'องค์การบริหารส่วนตำบล',
+      accountName: '',
       promptpayId: '',
       qrImageUrl: '',
-      purpose: 'ค่าบริการทั่วไป',
+      purpose: '',
       isDefault: settings.accounts.length === 0,
       enabled: true,
     };
@@ -81,7 +81,7 @@ export default function StaffPaymentSettingsPage() {
   };
 
   const removeAccount = (id: string) => {
-    if (settings.accounts.length <= 1) return;
+    if (settings.accounts.length === 0) return;
     setSettings((prev) => {
       const next = prev.accounts.filter((a) => a.id !== id);
       if (next.length > 0 && !next.some((a) => a.isDefault)) {
@@ -203,6 +203,14 @@ export default function StaffPaymentSettingsPage() {
           </section>
 
           {/* Part B: Split Form (Left) + Live Citizen Preview (Right) */}
+          {!selected && (
+            <div className="jw-card p-8 text-center space-y-3">
+              <p className="text-sm text-ink-mute m-0">ยังไม่มีบัญชีรับเงินในระบบ</p>
+              <button type="button" onClick={addAccount} className="jw-btn-primary text-xs">
+                + เพิ่มบัญชีรับเงิน
+              </button>
+            </div>
+          )}
           {selected && (
             <div className="grid grid-cols-1 xl:grid-cols-[1.25fr_0.95fr] gap-5 items-start">
               {/* Left Form */}
@@ -226,16 +234,14 @@ export default function StaffPaymentSettingsPage() {
                       <span>เปิดใช้งาน</span>
                       <Toggle checked={selected.enabled} onChange={(val) => updateSelected({ enabled: val })} />
                     </div>
-                    {settings.accounts.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeAccount(selected.id)}
-                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
-                        title="ลบบัญชีนี้"
-                      >
-                        <Trash2 className="size-4" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeAccount(selected.id)}
+                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
+                      title="ลบบัญชีนี้"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
                   </div>
                 </div>
 
