@@ -96,7 +96,7 @@ export async function createApp(): Promise<NestExpressApplication> {
   app.use(express.urlencoded({ limit: '20mb', extended: true }));
 
   // จัดการ Cross-Origin Resource Sharing (CORS) ตามรายการโดเมนที่ได้รับอนุญาต
-  const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:3000,http://127.0.0.1:3000')
+  const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:3020,http://127.0.0.1:3020')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);

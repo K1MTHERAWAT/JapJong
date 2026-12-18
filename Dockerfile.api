@@ -32,7 +32,7 @@ RUN pnpm --filter @japjong/api build
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-ENV PORT=4000
+ENV PORT=4020
 
 # Copy workspace manifest and modules so both node and pnpm commands succeed
 COPY --from=builder /app/package.json ./package.json
@@ -47,6 +47,6 @@ COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
 # Allow node dist/main.js to work seamlessly from either /app or /app/apps/api
 RUN ln -s /app/apps/api/dist /app/dist
 
-EXPOSE 4000
+EXPOSE 4020
 WORKDIR /app/apps/api
 CMD ["node", "dist/main.js"]

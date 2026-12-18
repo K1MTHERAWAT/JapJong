@@ -5,8 +5,8 @@ const nextConfig = {
     const isDev = process.env.NODE_ENV === 'development';
     const apiOrigin =
       process.env.API_ORIGIN ||
-      (isDev ? 'http://localhost:4000' : process.env.NEXT_PUBLIC_API_URL) ||
-      'http://localhost:4000';
+      (isDev ? 'http://localhost:4020' : process.env.NEXT_PUBLIC_API_URL) ||
+      'http://localhost:4020';
     return [
       {
         source: '/api/:path*',
