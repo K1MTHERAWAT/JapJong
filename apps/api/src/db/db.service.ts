@@ -496,6 +496,8 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   }
 
   scheduleNightlyReset() {
+    // บน Vercel Serverless ไม่ต้องตั้ง background timer ค้างไว้ (ใช้ checkPendingDemoReset() ตอนตื่นแทน)
+    if (process.env.VERCEL === '1') return;
     const now = new Date();
     // 03:00 น. กรุงเทพฯ (UTC+7) ตรงกับ 20:00:00 UTC
     const nextResetUtc = new Date(now);
@@ -519,6 +521,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
       }
       this.scheduleNightlyReset();
     }, msUntilReset);
+    this.resetCronTimer.unref?.();
   }
 
   /** ตรวจสอบและรีเซ็ตกรณี instance ตื่นจากการหลับ (Serverless / Free tier) */
