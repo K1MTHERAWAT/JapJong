@@ -687,11 +687,11 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
         }
       }
       const key = `${prefix}-${buddhistYear}`;
-      await this.prisma.sequence.upsert({
-        where: { key },
-        create: { key, value: maxVal },
-        update: {},
-      });
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO "sequences" ("key", "value") VALUES ($1, $2) ON CONFLICT ("key") DO NOTHING`,
+        key,
+        maxVal,
+      );
       const current = await this.prisma.sequence.findUnique({ where: { key } });
       if (current && current.value < maxVal) {
         await this.prisma.sequence.update({ where: { key }, data: { value: maxVal } });
