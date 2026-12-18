@@ -346,11 +346,24 @@ export class AdminController {
     const dueReturnCount = this.db.requests.filter(
       (r) => r.status === 'borrowing' || r.status === 'return_inspect',
     ).length;
+    const bkkNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    const todayStr = bkkNow.toISOString().slice(0, 10);
+    const monthStr = bkkNow.toISOString().slice(0, 7);
+    const todayRequestsCount = this.db.requests.filter((r) => {
+      if (!r.createdAt) return false;
+      const bkkCreated = new Date(new Date(r.createdAt).getTime() + 7 * 60 * 60 * 1000).toISOString();
+      return bkkCreated.startsWith(todayStr);
+    }).length;
+    const monthRequestsCount = this.db.requests.filter((r) => {
+      if (!r.createdAt) return false;
+      const bkkCreated = new Date(new Date(r.createdAt).getTime() + 7 * 60 * 60 * 1000).toISOString();
+      return bkkCreated.startsWith(monthStr);
+    }).length;
     return {
       usersCount: this.db.accounts.length,
       resourcesCount: this.db.venues.length + this.db.equipment.length,
-      monthRequestsCount: this.db.requests.length,
-      todayRequestsCount: this.db.requests.length,
+      monthRequestsCount,
+      todayRequestsCount,
       pendingCount,
       dueReturnCount,
       activities: this.db.activities.slice(0, 8),

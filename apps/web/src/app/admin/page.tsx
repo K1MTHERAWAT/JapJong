@@ -24,6 +24,7 @@ import { api, formatThaiDateTime } from '@/lib/api';
 
 export default function AdminHomePage() {
   // State ข้อมูลสรุปภาพรวมแดชบอร์ดแอดมิน
+  const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<{
     usersCount: number;
     resourcesCount: number;
@@ -33,18 +34,22 @@ export default function AdminHomePage() {
     dueReturnCount?: number;
     activities: ActivityLog[];
   }>({
-    usersCount: 248,
-    resourcesCount: 32,
-    monthRequestsCount: 128,
-    todayRequestsCount: 6,
-    pendingCount: 3,
-    dueReturnCount: 1,
+    usersCount: 0,
+    resourcesCount: 0,
+    monthRequestsCount: 0,
+    todayRequestsCount: 0,
+    pendingCount: 0,
+    dueReturnCount: 0,
     activities: [],
   });
 
   // เรียก API โหลดข้อมูลสถิติภาพรวมระบบ
   useEffect(() => {
-    api.adminOverview().then(setOverview).catch(() => {});
+    api
+      .adminOverview()
+      .then(setOverview)
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   // ฟังก์ชันเลือกไอคอนตามประเภทกิจกรรม
@@ -69,32 +74,38 @@ export default function AdminHomePage() {
           <div className="jw-card p-4 flex flex-col gap-1">
             <span className="text-[12px] text-ink-mute">คำขอวันนี้</span>
             <b className="text-[24px] sm:text-[28px] text-brand leading-tight">
-              {overview.todayRequestsCount ?? 6}
+              {loading ? '—' : (overview.todayRequestsCount ?? 0)}
             </b>
           </div>
           <div className="jw-card p-4 flex flex-col gap-1">
             <span className="text-[12px] text-ink-mute">รอดำเนินการ</span>
             <b className="text-[24px] sm:text-[28px] text-status-crit leading-tight">
-              {overview.pendingCount ?? 3}
+              {loading ? '—' : (overview.pendingCount ?? 0)}
             </b>
           </div>
           <div className="jw-card p-4 flex flex-col gap-1">
             <span className="text-[12px] text-ink-mute">ใกล้ครบกำหนดคืน</span>
             <b className="text-[24px] sm:text-[28px] text-ink leading-tight">
-              {overview.dueReturnCount ?? 1}
+              {loading ? '—' : (overview.dueReturnCount ?? 0)}
             </b>
           </div>
           <div className="jw-card p-4 flex flex-col gap-1">
             <span className="text-[12px] text-ink-mute">ผู้ใช้ทั้งหมด</span>
-            <b className="text-[24px] sm:text-[28px] text-ink leading-tight">{overview.usersCount}</b>
+            <b className="text-[24px] sm:text-[28px] text-ink leading-tight">
+              {loading ? '—' : overview.usersCount}
+            </b>
           </div>
           <div className="jw-card p-4 flex flex-col gap-1">
             <span className="text-[12px] text-ink-mute">ทรัพยากร</span>
-            <b className="text-[24px] sm:text-[28px] text-ink leading-tight">{overview.resourcesCount}</b>
+            <b className="text-[24px] sm:text-[28px] text-ink leading-tight">
+              {loading ? '—' : overview.resourcesCount}
+            </b>
           </div>
           <div className="jw-card p-4 flex flex-col gap-1">
             <span className="text-[12px] text-ink-mute">คำขอเดือนนี้</span>
-            <b className="text-[24px] sm:text-[28px] text-ink leading-tight">{overview.monthRequestsCount}</b>
+            <b className="text-[24px] sm:text-[28px] text-ink leading-tight">
+              {loading ? '—' : overview.monthRequestsCount}
+            </b>
           </div>
         </div>
 
