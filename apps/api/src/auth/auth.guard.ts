@@ -195,9 +195,9 @@ export class AuthGuard implements CanActivate {
       );
     }
 
-    // 6. ตรวจสอบสิทธิ์ตาม Permissions ย่อยที่กำหนด
+    // 6. ตรวจสอบสิทธิ์ตาม Permissions ย่อยที่กำหนด (ADMIN มีสิทธิ์จัดการระบบเสมอ)
     const perms = this.reflector.getAllAndOverride<PermissionKey[]>(PERMISSIONS, targets);
-    if (perms && perms.length && !perms.some((p) => hasPermission(user, p))) {
+    if (perms && perms.length && user.role !== 'ADMIN' && !perms.some((p) => hasPermission(user, p))) {
       const permNames = perms.map((p) => PERMISSION_LABEL[p]).join(' หรือ ');
       throw new ForbiddenException(`ไม่มีสิทธิ์ดำเนินการ: ต้องเปิดสิทธิ์ "${permNames}"`);
     }
