@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
-  "buildCommand": "cd ../.. && pnpm --filter @japjong/shared build && pnpm --filter @japjong/api prisma:generate && pnpm --filter @japjong/api build",
+  "buildCommand": "cd ../.. && pnpm --filter @japjong/shared build && pnpm --filter @japjong/api prisma:generate && pnpm --filter @japjong/api build && mkdir -p apps/api/public",
+  "outputDirectory": "public",
   "functions": {
     "api/index.ts": {
       "includeFiles": "{dist/**,prisma/**,assets/**}"
