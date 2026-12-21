@@ -223,6 +223,40 @@ export class EmailService {
 
     return { success: true, id: 'mock-local-dispatch' };
   }
+
+  /**
+   * ส่งอีเมลแจ้งเตือนผู้ดูแลระบบเมื่อเกิดข้อผิดพลาดร้ายแรงหรือระบบล่ม
+   */
+  async sendSystemAlertEmail(
+    toEmail: string,
+    subject: string,
+    bodyText: string,
+  ): Promise<SendOtpResult> {
+    const transporter = this.ensureTransporter();
+    if (!transporter) {
+      return { success: false, error: 'SMTP is not configured' };
+    }
+
+    const fromAddress =
+      process.env.SMTP_FROM?.trim() ||
+      process.env.SMTP_USER?.trim() ||
+      'noreply@japjong.local';
+
+    try {
+      const info = await transporter.sendMail({
+        from: fromAddress,
+        to: toEmail,
+        subject,
+        text: bodyText,
+      });
+      this.logger.log(`System alert email delivered to ${toEmail} (ID: ${info.messageId})`);
+      return { success: true, id: info.messageId };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Failed to send system alert email to ${toEmail}:`, err);
+      return { success: false, error: msg };
+    }
+  }
 }
 
 

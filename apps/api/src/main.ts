@@ -1,4 +1,5 @@
 import { createApp } from './bootstrap';
+import { reportStartupCrash } from './monitor/system-monitor.service';
 
 /**
  * =====================================================================
@@ -18,4 +19,9 @@ async function bootstrap() {
   console.log(`📚 OpenAPI Interactive Docs at http://localhost:${port}/api/docs`);
 }
 
-bootstrap();
+bootstrap().catch(async (err) => {
+  // eslint-disable-next-line no-console
+  console.error('Fatal startup error:', err);
+  await reportStartupCrash(err);
+  process.exit(1);
+});

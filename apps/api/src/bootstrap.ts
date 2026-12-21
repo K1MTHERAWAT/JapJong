@@ -39,6 +39,9 @@ function loadLocalEnv(): void {
 loadLocalEnv();
 
 import { AppModule } from './app.module';
+import { SystemMonitorService } from './monitor/system-monitor.service';
+
+let processCrashHandlersRegistered = false;
 
 /**
  * สร้างและตั้งค่า NestJS Express Application (ใช้ร่วมกันทั้ง Standalone Server และ Vercel Serverless)
@@ -170,6 +173,29 @@ export async function createApp(): Promise<NestExpressApplication> {
   } catch (err) {
     // eslint-disable-next-line no-console
     console.warn('Swagger UI setup skipped:', err instanceof Error ? err.message : err);
+  }
+
+  // ลงทะเบียนดักจับ uncaughtException และ unhandledRejection เพื่อเก็บ Log และส่งแจ้งเตือนเมื่อระบบล่ม
+  if (!processCrashHandlersRegistered) {
+    processCrashHandlersRegistered = true;
+    const monitor = app.get(SystemMonitorService, { strict: false });
+    process.on('uncaughtException', (err: Error) => {
+      void monitor.reportCrash({
+        level: 'fatal',
+        source: 'uncaught_exception',
+        message: err?.message || 'Uncaught Exception',
+        stack: err?.stack,
+      });
+    });
+    process.on('unhandledRejection', (reason: unknown) => {
+      const err = reason instanceof Error ? reason : new Error(String(reason));
+      void monitor.reportCrash({
+        level: 'fatal',
+        source: 'unhandled_rejection',
+        message: err.message || 'Unhandled Promise Rejection',
+        stack: err.stack,
+      });
+    });
   }
 
   return app;

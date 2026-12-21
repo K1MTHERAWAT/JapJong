@@ -69,13 +69,14 @@ BookingV1/
 │   │       ├── users/            # Profile, Address Management, IAM-GOV Residence Search & PDPA Consent
 │   │       ├── admin/            # Role Management, Sidebar Services, LINE & Rich Menu Manager, Overview
 │   │       ├── storage/          # Document & Attachment Storage Provider
+│   │       ├── monitor/          # System Error Logging (JSONL/DB) & Crash Alerts (Webhook/Email/Admin)
 │   │       └── db/               # Prisma Database Service (Persistent DB Sessions & Sequences)
 │   └── web/                    # @japjong/web — Next.js 15 (App Router) + Tailwind CSS (:3000)
 │       ├── public/               # Static Assets (โลโก้, ไอคอน, ตราครุฑ)
 │       └── src/
 │           ├── app/              # หน้าจอทั้งหมดตามบทบาท (Responsive Phone/Tablet/Desktop)
-│           │   ├── login/        # เข้าสู่ระบบ + Gov Center SSO + LINE Login + โหมดคลิกเดียว (One-Click Demo)
-│           │   ├── register/     # ลงทะเบียนผู้ใช้ทั่วไป และ /register/line (ลงทะเบียนครั้งแรกผ่าน LINE + PDPA)
+│           │   ├── login/        # เข้าสู่ระบบด้วย Gov Center (LINE / อีเมล-รหัสผ่าน) + โหมดคลิกเดียว (One-Click Demo)
+│           │   ├── register/     # ลงทะเบียนด้วย Gov Center (LINE / อีเมล-รหัสผ่าน) + /register/line (LINE + PDPA)
 │           │   ├── auth/callback # หน้ารับ Authorization Code / Ticket จาก Gov Center SSO
 │           │   ├── liff/         # LINE Front-end Framework (LIFF SSO Login & Dynamic Route Resolver)
 │           │   ├── account/      # จัดการบัญชีผู้ใช้งาน (โปรไฟล์, ที่อยู่ตามทะเบียนราษฎร์, ลายเซ็น & PIN)
@@ -878,6 +879,14 @@ erDiagram
 | `POST` | `/api/requests/:id/payment-slip` | เจ้าของคำขอ / `STAFF` / `ADMIN` | อัปโหลดสลิปการโอนเงินหรือแจ้งช่องทางชำระเงินสดสำหรับคำขอ |
 | `POST` | `/api/requests/:id/refund-account` | เจ้าของคำขอ / `STAFF` / `ADMIN` | บันทึกหรือแก้ไขช่องทางรับเงินมัดจำคืน (โอนเข้าบัญชี/พร้อมเพย์ หรือรับเงินสด) |
 | `POST` | `/api/requests/:id/payment-verify` | `STAFF` / `ADMIN` | เจ้าหน้าที่ตรวจรับการชำระเงิน (`approve`), ปฏิเสธสลิป (`reject`), ยกเว้นค่าธรรมเนียม (`waive`) และคืนเงินมัดจำ (`refund`) |
+
+### 9. ระบบเก็บ Log และแจ้งเตือนเมื่อระบบล่ม (System Monitor & Crash Alerting API)
+| Method | Path | สิทธิ์การเข้าถึง | คำอธิบาย |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/admin/system-errors` | `ADMIN` | ดูประวัติ Error ล่าสุด (Ring Buffer) และสถานะช่องทางแจ้งเตือน (Webhook / Email / Cooldown) |
+| `POST` | `/api/admin/system-errors/test-alert` | `ADMIN` | ทดสอบส่งการแจ้งเตือนระบบขัดข้องไปยัง `ALERT_WEBHOOK_URL`, `ALERT_EMAIL_TO` และ Admin |
+
+> **ตัวแปรสภาพแวดล้อมเพิ่มเติมสำหรับแจ้งเตือนระบบล่ม (`.env`):** `ALERT_WEBHOOK_URL` (รองรับ Discord, Slack, Generic JSON), `ALERT_EMAIL_TO` (คั่นด้วย `,`), `ALERT_COOLDOWN_MS` (ค่าเริ่มต้น `60000`), และ `LOG_DIR` (ค่าเริ่มต้น `./logs` หรือ `/tmp/japjong-logs` บน Serverless)
 
 ---
 

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminController } from './admin/admin.controller';
 import { SidebarServicesController } from './admin/sidebar-services.controller';
@@ -16,6 +16,8 @@ import { RequestsController } from './requests/requests.controller';
 import { ResourcesController } from './resources/resources.controller';
 import { StorageModule } from './storage/storage.module';
 import { HealthController } from './health/health.controller';
+import { AllExceptionsFilter } from './monitor/all-exceptions.filter';
+import { SystemMonitorModule } from './monitor/system-monitor.module';
 
 /**
  * =====================================================================
@@ -37,6 +39,7 @@ import { HealthController } from './health/health.controller';
     GovSsoModule,
     UsersModule,
     StorageModule,
+    SystemMonitorModule,
     // การจำกัดอัตราการส่งคำขอเพื่อป้องกัน Brute-force และ DoS Attacks
     ThrottlerModule.forRoot([
       {
@@ -61,6 +64,11 @@ import { HealthController } from './health/health.controller';
   ],
   providers: [
     EmailService,
+    // จับ Error ระดับ 5xx เพื่อเก็บ Log และแจ้งเตือนเมื่อระบบขัดข้อง
+    {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
     // เปิดใช้งาน ThrottlerGuard ระดับโกลบอล
     {
       provide: APP_GUARD,
