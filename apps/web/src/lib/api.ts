@@ -99,7 +99,7 @@ export function clearStoredAuth() {
 /**
  * ฟังก์ชันกลางสำหรับส่ง HTTP Request ไปยัง Backend API
  * - แทรก Authorization Bearer Token อัตโนมัติหากมี
- * - ตั้งค่า Timeout ป้องกันการค้างที่ 6,000ms ด้วย AbortController
+ * - ตั้งค่า Timeout ป้องกันการค้าง (12,000ms สำหรับ GET, 25,000ms สำหรับคำขอเขียน/อัปโหลด) ด้วย AbortController
  * - แปลง Error Response จาก NestJS ให้อ่านง่าย
  */
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -110,8 +110,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
+  const isWrite = Boolean(init.method && init.method.toUpperCase() !== 'GET');
+  const timeoutMs = isWrite ? 25000 : 12000;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
 
   try {
     const res = await fetch(`/api${path}`, {
@@ -135,6 +141,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     return res.json();
   } catch (err) {
     clearTimeout(timeoutId);
+    if (timedOut || (err instanceof Error && err.name === 'AbortError' && !init.signal?.aborted)) {
+      throw new Error('การเชื่อมต่อเซิร์ฟเวอร์ใช้เวลานานเกินไป กรุณาลองใหม่อีกครั้ง');
+    }
     throw err;
   }
 }
