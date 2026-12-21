@@ -129,6 +129,28 @@ export function buildGovCenterLineAuthorizeUrl(): {
 }
 
 /**
+ * สร้าง URL สำหรับพาผู้ใช้ไปหน้าสมัครสมาชิกของ Gov Center โดยตรง
+ */
+export function buildGovCenterRegisterUrl(): {
+  registerUrl: string;
+  state: string;
+  callbackUrl: string;
+} {
+  const state = generateGovSsoState();
+  const callbackUrl = resolveCallbackUrl();
+  const iamAuthUrl = (ssoConfig.iamAuthUrl || 'https://auth.govcenter.co').replace(/\/+$/, '');
+  const url = new URL(`${iamAuthUrl}/auth/register`);
+  url.searchParams.set('service', ssoConfig.serviceCode);
+  url.searchParams.set('callback', callbackUrl);
+  url.searchParams.set('state', state);
+  return {
+    registerUrl: url.toString(),
+    state,
+    callbackUrl,
+  };
+}
+
+/**
  * เข้าสู่ระบบ Gov Center ด้วยอีเมลและรหัสผ่านผ่าน Backend API (Server-to-Server แบบเดียวกับ TownTrack)
  */
 export async function loginGovCenterWithPassword(
