@@ -242,6 +242,7 @@ export const api = {
     department?: string;
     phone?: string;
     email?: string;
+    currentPassword?: string;
     lineName?: string;
     addressHouseNo?: string;
     addressMoo?: string;
@@ -272,11 +273,23 @@ export const api = {
   // ========================================================
   // 2. หมวด Email OTP สำหรับการลงนามอนุมัติ (Resend Mailer)
   // ========================================================
-  /** ขอส่งรหัส OTP ไปยังอีเมลเพื่อเปิดเซสชันลงนามเอกสาร */
-  requestSignOtp: (email?: string) =>
+  /** ขอส่งรหัส OTP ไปยังอีเมลของบัญชีที่ยืนยันแล้วเพื่อเปิดเซสชันลงนามเอกสาร */
+  requestSignOtp: () =>
     request<RequestSignOtpResponse>('/auth/sign-otp/request', {
       method: 'POST',
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({}),
+    }),
+  /** ขอรหัส OTP เพื่อยืนยันความเป็นเจ้าของอีเมล */
+  requestEmailVerification: () =>
+    request<{ ok: boolean; alreadyVerified?: boolean; maskedEmail?: string; demoOtp?: string }>(
+      '/auth/email/request-verification',
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
+  /** ยืนยันอีเมลด้วยรหัส OTP 6 หลัก */
+  verifyEmailOtp: (otp: string) =>
+    request<{ ok: boolean; emailVerified: boolean; email?: string }>('/auth/email/verify', {
+      method: 'POST',
+      body: JSON.stringify({ otp }),
     }),
   /** ยืนยันรหัส OTP เพื่อเปิดเซสชันลงนาม (มีอายุ 15 นาที) */
   verifySignOtp: (otp: string) =>

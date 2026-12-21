@@ -210,6 +210,11 @@ export class UpdateProfileDto {
   @IsString()
   email?: string;
 
+  // รหัสผ่านปัจจุบัน (จำเป็นเมื่อต้องการเปลี่ยนอีเมล)
+  @IsOptional()
+  @IsString()
+  currentPassword?: string;
+
   // รูปโปรไฟล์ (data URL หรือ URL, ส่ง null หรือค่าว่างเพื่อลบรูป)
   @IsOptional()
   avatar?: string | null;
@@ -232,12 +237,17 @@ export class ChangePasswordDto {
 
 /**
  * Data Transfer Object (DTO) สำหรับขอรหัส OTP ทางอีเมลเพื่อยืนยันการลงนามเอกสาร
+ * ส่งไปยังอีเมลของบัญชีที่ยืนยันแล้วเท่านั้น (ไม่รับ email จาก request body)
  */
-export class RequestSignOtpDto {
-  // อีเมลทางเลือกที่ต้องการให้ส่ง OTP ไปให้ (หากไม่ระบุจะใช้อีเมลในโปรไฟล์)
-  @IsOptional()
+export class RequestSignOtpDto {}
+
+/**
+ * Data Transfer Object (DTO) สำหรับยืนยันอีเมลของบัญชีด้วยรหัส OTP 6 หลัก
+ */
+export class VerifyEmailDto {
   @IsString()
-  email?: string;
+  @Length(6, 6, { message: 'รหัส OTP ต้องมี 6 หลัก' })
+  otp!: string;
 }
 
 /**

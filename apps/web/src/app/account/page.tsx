@@ -89,6 +89,11 @@ export default function AccountPage() {
   const [department, setDepartment] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [emailChangePassword, setEmailChangePassword] = useState('');
+  const [emailVerifyOtp, setEmailVerifyOtp] = useState('');
+  const [emailVerifySent, setEmailVerifySent] = useState(false);
+  const [emailVerifyBusy, setEmailVerifyBusy] = useState(false);
+  const [emailVerifyDemoOtp, setEmailVerifyDemoOtp] = useState<string | null>(null);
   const [addressHouseNo, setAddressHouseNo] = useState('');
   const [addressMoo, setAddressMoo] = useState('');
   const [addressProvinceId, setAddressProvinceId] = useState('');
@@ -258,6 +263,12 @@ export default function AccountPage() {
       }
     }
 
+    const isEmailChanged = email.trim().toLowerCase() !== (account?.email || '').trim().toLowerCase();
+    if (isEmailChanged && !emailChangePassword) {
+      setProfileErr('กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยันการเปลี่ยนอีเมล');
+      return;
+    }
+
     setSavingProfile(true);
     try {
       // ส่งข้อมูลอัปเดตโปรไฟล์ไปยังเซิร์ฟเวอร์
@@ -268,6 +279,7 @@ export default function AccountPage() {
         department: department.trim(),
         phone: phoneCheck.normalized,
         email: email.trim(),
+        ...(isEmailChanged ? { currentPassword: emailChangePassword } : {}),
         addressHouseNo: sanitizeHouseNoInput(addressHouseNo).replace(/\/+$/, ''),
         addressMoo: sanitizeMooInput(addressMoo).replace(/\/+$/, ''),
         addressProvinceId: addressProvinceId || undefined,
@@ -277,6 +289,10 @@ export default function AccountPage() {
         addressDistrict: addressDistrict.trim(),
         addressProvince: addressProvince.trim(),
       });
+      setEmailChangePassword('');
+      setEmailVerifySent(false);
+      setEmailVerifyOtp('');
+      setEmailVerifyDemoOtp(null);
       await refreshMe(); // รีเฟรชข้อมูลใน Auth Context
       setProfileMsg('บันทึกข้อมูลบัญชีและโปรไฟล์เรียบร้อยแล้ว');
       setTimeout(() => setProfileMsg(''), 3500);
@@ -669,13 +685,97 @@ export default function AccountPage() {
                     value={phone}
                     onChange={setPhone}
                   />
-                  <Input
-                    label="อีเมล (สำหรับรับรหัส OTP ยืนยันการลงนาม)"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="เช่น user@namcham.go.th"
-                  />
+                  <div className="flex flex-col gap-2">
+                    <Input
+                      label="อีเมล (สำหรับรับรหัส OTP ยืนยันการลงนาม)"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="เช่น user@namcham.go.th"
+                    />
+                    {email.trim().toLowerCase() !== (account.email || '').trim().toLowerCase() && (
+                      <Input
+                        label="รหัสผ่านปัจจุบัน (ยืนยันเพื่อเปลี่ยนอีเมล)"
+                        type="password"
+                        value={emailChangePassword}
+                        onChange={(e) => setEmailChangePassword(e.target.value)}
+                        placeholder="กรอกรหัสผ่านปัจจุบัน"
+                      />
+                    )}
+                    {account.email &&
+                      email.trim().toLowerCase() === account.email.trim().toLowerCase() &&
+                      !account.emailVerified && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900/50 p-3 flex flex-col gap-2 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-amber-900 dark:text-amber-200">
+                              อีเมลนี้ยังไม่ได้ยืนยัน (ต้องยืนยันก่อนใช้ลงนามเอกสาร)
+                            </span>
+                            <button
+                              type="button"
+                              disabled={emailVerifyBusy}
+                              onClick={async () => {
+                                setProfileErr('');
+                                setEmailVerifyBusy(true);
+                                try {
+                                  const res = await api.requestEmailVerification();
+                                  setEmailVerifySent(true);
+                                  setEmailVerifyDemoOtp(res.demoOtp || null);
+                                  setProfileMsg(`ส่งรหัสยืนยันไปยัง ${res.maskedEmail || account.email} แล้ว`);
+                                } catch (err) {
+                                  setProfileErr((err as Error).message || 'ไม่สามารถส่งรหัสยืนยันอีเมลได้');
+                                } finally {
+                                  setEmailVerifyBusy(false);
+                                }
+                              }}
+                              className="jw-btn-sec jw-btn-sm shrink-0"
+                            >
+                              {emailVerifyBusy ? 'กำลังส่ง...' : 'ส่งรหัสยืนยันอีเมล'}
+                            </button>
+                          </div>
+                          {emailVerifySent && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={6}
+                                value={emailVerifyOtp}
+                                onChange={(e) => setEmailVerifyOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                placeholder="รหัส OTP 6 หลัก"
+                                className="jw-in w-36 h-9 text-center font-mono"
+                              />
+                              <button
+                                type="button"
+                                disabled={emailVerifyBusy || emailVerifyOtp.length !== 6}
+                                onClick={async () => {
+                                  setProfileErr('');
+                                  setEmailVerifyBusy(true);
+                                  try {
+                                    await api.verifyEmailOtp(emailVerifyOtp);
+                                    setEmailVerifySent(false);
+                                    setEmailVerifyOtp('');
+                                    setEmailVerifyDemoOtp(null);
+                                    await refreshMe();
+                                    setProfileMsg('ยืนยันอีเมลเรียบร้อยแล้ว');
+                                  } catch (err) {
+                                    setProfileErr((err as Error).message || 'รหัสยืนยันไม่ถูกต้อง');
+                                  } finally {
+                                    setEmailVerifyBusy(false);
+                                  }
+                                }}
+                                className="jw-btn jw-btn-sm"
+                              >
+                                ยืนยันอีเมล
+                              </button>
+                              {emailVerifyDemoOtp && (
+                                <span className="font-mono text-amber-800 dark:text-amber-200">
+                                  Demo OTP: <b>{emailVerifyDemoOtp}</b>
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                  </div>
                 </div>
 
                 {/* ส่วนที่อยู่สำหรับดึงไปกรอกแบบคำขอราชการอัตโนมัติ */}

@@ -169,7 +169,7 @@ describe('Web Utility & Date Formatter Functions', () => {
       await api.verifyPin('123456');
 
       // OTP & Sessions
-      await api.requestSignOtp('officer@test.com');
+      await api.requestSignOtp();
       await api.verifySignOtp('123456');
       await api.getSignSessionStatus();
       await api.revokeSignSession();

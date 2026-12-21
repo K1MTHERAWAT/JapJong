@@ -335,7 +335,7 @@ describe('Security & Penetration Testing Suite (PHASE 7)', () => {
       const firstRes = await request(app.getHttpServer())
         .post('/auth/sign-otp/request')
         .set('Authorization', `Bearer ${staffToken}`)
-        .send({ email: 'suda@namcham.go.th' });
+        .send({});
 
       expect(firstRes.status).toBe(201);
       expect(firstRes.body.resendCooldownSeconds).toBe(60);
@@ -344,7 +344,7 @@ describe('Security & Penetration Testing Suite (PHASE 7)', () => {
       const secondRes = await request(app.getHttpServer())
         .post('/auth/sign-otp/request')
         .set('Authorization', `Bearer ${staffToken}`)
-        .send({ email: 'suda@namcham.go.th' });
+        .send({});
 
       expect(secondRes.status).toBe(400);
       expect(secondRes.body.message).toMatch(/กรุณารออีก.*วินาทีก่อนขอรหัส OTP ใหม่/);

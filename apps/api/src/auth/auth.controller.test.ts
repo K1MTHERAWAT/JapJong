@@ -312,27 +312,23 @@ describe('AuthController Unit Tests', () => {
 
   describe('Sign OTP & Session Management', () => {
     it('requests email OTP for signing in demo mode (returns demoOtp)', async () => {
-      const res = await controller.requestSignOtp(testUser, {}, { ip: '127.0.0.1', headers: {} });
-      expect(res.ok).toBe(true);
-      expect(res.maskedEmail).toBeDefined();
-      expect(res.demoOtp).toBeDefined();
+      const prevDemo = process.env.DEMO_MODE;
+      process.env.DEMO_MODE = 'true';
+      try {
+        const res = await controller.requestSignOtp(testUser, {}, { ip: '127.0.0.1', headers: {} });
+        expect(res.ok).toBe(true);
+        expect(res.maskedEmail).toBeDefined();
+        expect(res.demoOtp).toBeDefined();
+      } finally {
+        if (prevDemo === undefined) delete process.env.DEMO_MODE;
+        else process.env.DEMO_MODE = prevDemo;
+      }
     });
 
-    it('requests email OTP for real user (omits demoOtp for security)', async () => {
-      const realUser = {
-        ...testUser,
-        id: 'u-real-123',
-        isDemo: false,
-        email: 'real.citizen@gmail.com',
-      };
-      const res = await controller.requestSignOtp(realUser, {}, { ip: '127.0.0.1', headers: {} });
-      expect(res.ok).toBe(true);
-      expect(res.maskedEmail).toBeDefined();
-      expect(res.demoOtp).toBeUndefined();
-    });
-
-    it('requests email OTP for real user when OTP_MOCK_MODE=true (returns demoOtp)', async () => {
-      const prev = process.env.OTP_MOCK_MODE;
+    it('requests email OTP for real user with DEMO_MODE=false (omits demoOtp even if OTP_MOCK_MODE=true)', async () => {
+      const prevDemo = process.env.DEMO_MODE;
+      const prevMock = process.env.OTP_MOCK_MODE;
+      process.env.DEMO_MODE = 'false';
       process.env.OTP_MOCK_MODE = 'true';
       try {
         const realUser = {
@@ -340,17 +336,104 @@ describe('AuthController Unit Tests', () => {
           id: 'u-real-123',
           isDemo: false,
           email: 'real.citizen@gmail.com',
+          emailVerified: true,
+        };
+        const res = await controller.requestSignOtp(realUser, { email: 'a@example.com' } as any, {
+          ip: '127.0.0.1',
+          headers: {},
+        });
+        expect(res.ok).toBe(true);
+        expect(res.email).toBe('real.citizen@gmail.com');
+        expect(res.maskedEmail).toBeDefined();
+        expect(res.demoOtp).toBeUndefined();
+      } finally {
+        if (prevDemo === undefined) delete process.env.DEMO_MODE;
+        else process.env.DEMO_MODE = prevDemo;
+        if (prevMock === undefined) delete process.env.OTP_MOCK_MODE;
+        else process.env.OTP_MOCK_MODE = prevMock;
+      }
+    });
+
+    it('rejects requestSignOtp when email is missing or not verified', async () => {
+      const unverifiedUser = {
+        ...testUser,
+        id: 'u-unverified-1',
+        email: 'unverified@gmail.com',
+        emailVerified: false,
+      };
+      await expect(
+        controller.requestSignOtp(unverifiedUser, {}, { ip: '127.0.0.1', headers: {} }),
+      ).rejects.toThrow(BadRequestException);
+
+      const noEmailUser = {
+        ...testUser,
+        id: 'u-no-email-1',
+        email: undefined,
+        emailVerified: false,
+      };
+      await expect(
+        controller.requestSignOtp(noEmailUser, {}, { ip: '127.0.0.1', headers: {} }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('requires currentPassword to change email, sets emailVerified=false, and verifies via OTP', async () => {
+      const prevDemo = process.env.DEMO_MODE;
+      process.env.DEMO_MODE = 'true';
+      try {
+        await expect(
+          controller.updateProfile(testUser, { email: 'new.email@gmail.com' }),
+        ).rejects.toThrow(BadRequestException);
+
+        await expect(
+          controller.updateProfile(testUser, {
+            email: 'new.email@gmail.com',
+            currentPassword: 'WrongPassword123',
+          }),
+        ).rejects.toThrow(UnauthorizedException);
+
+        const updated = await controller.updateProfile(testUser, {
+          email: 'new.email@gmail.com',
+          currentPassword: 'password123',
+        });
+        expect(updated.email).toBe('new.email@gmail.com');
+        expect(updated.emailVerified).toBe(false);
+
+        const reqRes = await controller.requestEmailVerification(testUser);
+        expect(reqRes.ok).toBe(true);
+        expect(reqRes.demoOtp).toMatch(/^\d{6}$/);
+
+        const verRes = await controller.verifyEmail(testUser, { otp: reqRes.demoOtp! });
+        expect(verRes.ok).toBe(true);
+        expect(verRes.emailVerified).toBe(true);
+        expect(testUser.emailVerified).toBe(true);
+      } finally {
+        if (prevDemo === undefined) delete process.env.DEMO_MODE;
+        else process.env.DEMO_MODE = prevDemo;
+      }
+    });
+
+    it('requests email OTP for real user when DEMO_MODE=true and OTP_MOCK_MODE=true (returns demoOtp)', async () => {
+      const prevDemo = process.env.DEMO_MODE;
+      const prevMock = process.env.OTP_MOCK_MODE;
+      process.env.DEMO_MODE = 'true';
+      process.env.OTP_MOCK_MODE = 'true';
+      try {
+        const realUser = {
+          ...testUser,
+          id: 'u-real-123',
+          isDemo: false,
+          email: 'real.citizen@gmail.com',
+          emailVerified: true,
         };
         const res = await controller.requestSignOtp(realUser, {}, { ip: '127.0.0.1', headers: {} });
         expect(res.ok).toBe(true);
         expect(res.maskedEmail).toBeDefined();
         expect(res.demoOtp).toMatch(/^\d{6}$/);
       } finally {
-        if (prev === undefined) {
-          delete process.env.OTP_MOCK_MODE;
-        } else {
-          process.env.OTP_MOCK_MODE = prev;
-        }
+        if (prevDemo === undefined) delete process.env.DEMO_MODE;
+        else process.env.DEMO_MODE = prevDemo;
+        if (prevMock === undefined) delete process.env.OTP_MOCK_MODE;
+        else process.env.OTP_MOCK_MODE = prevMock;
       }
     });
 

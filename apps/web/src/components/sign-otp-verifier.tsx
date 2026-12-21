@@ -78,7 +78,7 @@ export function SignOtpVerifier({
     setError('');
     setSuccessMsg('');
     try {
-      const res = await api.requestSignOtp(targetEmail || undefined);
+      const res = await api.requestSignOtp();
       setOtpSent(true);
       setMaskedEmail(res.maskedEmail);
       setCooldown(res.resendCooldownSeconds || 60);

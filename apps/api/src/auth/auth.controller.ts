@@ -50,6 +50,7 @@ import {
   SetPinDto,
   SetSignatureDto,
   UpdateProfileDto,
+  VerifyEmailDto,
   VerifyPinDto,
   VerifySignOtpDto,
 } from './dto';
@@ -78,6 +79,11 @@ function maskEmail(email?: string): string {
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
+  private readonly emailVerifyOtps = new Map<
+    string,
+    { email: string; codeHash: string; expiresAt: number; attempts: number; createdAt: number }
+  >();
+
   constructor(
     private readonly db: DbService,
     private readonly emailService: EmailService,
@@ -511,22 +517,33 @@ export class AuthController {
     }
     if (body.email !== undefined) {
       const emailStr = String(body.email).trim().toLowerCase();
-      if (emailStr) {
-        const emailCheck = validateEmail(emailStr);
-        if (!emailCheck.valid) {
-          throw new BadRequestException(emailCheck.error || 'รูปแบบอีเมลไม่ถูกต้อง');
+      const currentEmail = (user.email || '').trim().toLowerCase();
+      if (emailStr !== currentEmail) {
+        const currentPassword = String(body.currentPassword ?? '');
+        if (!currentPassword) {
+          throw new BadRequestException('กรุณากรอกรหัสผ่านปัจจุบันก่อนเปลี่ยนอีเมล');
         }
-        const duplicateEmail = this.db.accounts.some(
-          (a) =>
-            a.id !== user.id &&
-            ((a.email && a.email.toLowerCase() === emailStr) || a.username.toLowerCase() === emailStr),
-        );
-        if (duplicateEmail) {
-          throw new ConflictException('อีเมลนี้ถูกใช้งานโดยบัญชีอื่นแล้ว');
+        const passwordValid = await verifySecret(user.password, currentPassword);
+        if (!passwordValid) {
+          throw new UnauthorizedException('รหัสผ่านปัจจุบันไม่ถูกต้อง');
         }
+        if (emailStr) {
+          const emailCheck = validateEmail(emailStr);
+          if (!emailCheck.valid) {
+            throw new BadRequestException(emailCheck.error || 'รูปแบบอีเมลไม่ถูกต้อง');
+          }
+          const duplicateEmail = this.db.accounts.some(
+            (a) =>
+              a.id !== user.id &&
+              ((a.email && a.email.toLowerCase() === emailStr) || a.username.toLowerCase() === emailStr),
+          );
+          if (duplicateEmail) {
+            throw new ConflictException('อีเมลนี้ถูกใช้งานโดยบัญชีอื่นแล้ว');
+          }
+        }
+        user.email = emailStr || undefined;
+        user.emailVerified = false;
       }
-      user.email = emailStr || undefined;
-      user.emailVerified = true;
     }
 
     await this.db.persistAccount(user);
@@ -625,31 +642,120 @@ export class AuthController {
   // ===================== Email OTP for Signing (Resend) =====================
 
   /**
+   * ขอรหัส OTP 6 หลักเพื่อยืนยันความเป็นเจ้าของอีเมลของบัญชี
+   */
+  @Throttle({ auth: { limit: 10, ttl: 60000 } })
+  @Post('email/request-verification')
+  async requestEmailVerification(@CurrentUser() user: Account) {
+    const targetEmail = user.email?.trim().toLowerCase();
+    if (!targetEmail) {
+      throw new BadRequestException('กรุณาระบุอีเมลในโปรไฟล์ก่อนขอรหัสยืนยัน');
+    }
+    if (user.emailVerified) {
+      return {
+        ok: true,
+        alreadyVerified: true,
+        maskedEmail: maskEmail(targetEmail),
+      };
+    }
+
+    const existing = this.emailVerifyOtps.get(user.id);
+    if (existing && Date.now() - existing.createdAt < 60000) {
+      const secLeft = Math.ceil((60000 - (Date.now() - existing.createdAt)) / 1000);
+      throw new BadRequestException(`กรุณารออีก ${secLeft} วินาทีก่อนขอรหัสยืนยันใหม่`);
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const salt = process.env.OTP_SECRET || 'japjong_sign_otp_secret_salt';
+    const codeHash = crypto.createHmac('sha256', salt).update(otp).digest('hex');
+    const now = Date.now();
+    this.emailVerifyOtps.set(user.id, {
+      email: targetEmail,
+      codeHash,
+      expiresAt: now + 5 * 60 * 1000,
+      attempts: 0,
+      createdAt: now,
+    });
+
+    const isDemoMode = process.env.DEMO_MODE === 'true';
+    const isOtpMockMode = isDemoMode && process.env.OTP_MOCK_MODE?.trim().toLowerCase() === 'true';
+    const shouldMockOtp = isDemoMode && (Boolean(user.isDemo) || isDemoEmail(targetEmail) || isOtpMockMode);
+
+    const sendResult = await this.emailService.sendSignOtpEmail(targetEmail, otp, user.name, {
+      isDemo: shouldMockOtp,
+    });
+    if (!sendResult.success) {
+      this.emailVerifyOtps.delete(user.id);
+      throw new BadRequestException(`ไม่สามารถส่งรหัสยืนยันทางอีเมลได้: ${sendResult.error}`);
+    }
+
+    return {
+      ok: true,
+      maskedEmail: maskEmail(targetEmail),
+      expiresInSeconds: 300,
+      resendCooldownSeconds: 60,
+      ...(isDemoMode && (user.isDemo || shouldMockOtp) ? { demoOtp: otp } : {}),
+    };
+  }
+
+  /**
+   * ยืนยันอีเมลของบัญชีด้วยรหัส OTP 6 หลักที่ได้รับทางอีเมล
+   */
+  @Throttle({ auth: { limit: 15, ttl: 60000 } })
+  @Post('email/verify')
+  async verifyEmail(@CurrentUser() user: Account, @Body() body: VerifyEmailDto) {
+    const record = this.emailVerifyOtps.get(user.id);
+    if (!record || record.email !== (user.email || '').trim().toLowerCase()) {
+      throw new BadRequestException('ไม่พบรหัสยืนยันอีเมลที่ใช้งานได้ กรุณาขอรหัสใหม่');
+    }
+    if (Date.now() > record.expiresAt) {
+      this.emailVerifyOtps.delete(user.id);
+      throw new BadRequestException('รหัสยืนยันอีเมลหมดอายุแล้ว กรุณาขอรหัสใหม่');
+    }
+
+    const salt = process.env.OTP_SECRET || 'japjong_sign_otp_secret_salt';
+    const inputHash = crypto.createHmac('sha256', salt).update(String(body.otp || '').trim()).digest('hex');
+    const a = Buffer.from(inputHash, 'hex');
+    const b = Buffer.from(record.codeHash, 'hex');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      record.attempts += 1;
+      if (record.attempts >= 5) {
+        this.emailVerifyOtps.delete(user.id);
+        throw new BadRequestException('กรอกรหัสผิดเกิน 5 ครั้ง กรุณาขอรหัสยืนยันใหม่');
+      }
+      throw new BadRequestException(`รหัสยืนยันไม่ถูกต้อง (เหลือโอกาสอีก ${5 - record.attempts} ครั้ง)`);
+    }
+
+    this.emailVerifyOtps.delete(user.id);
+    user.emailVerified = true;
+    await this.db.persistAccount(user);
+    await this.db.log('user', 'ยืนยันอีเมลสำเร็จ', maskEmail(record.email), {
+      id: user.id,
+      name: user.name,
+      role: user.role,
+    });
+
+    return { ok: true, emailVerified: true, email: user.email };
+  }
+
+  /**
    * ขอรหัส OTP ทางอีเมลเพื่อยืนยันตัวตนในการลงนามเอกสารราชการ
-   * จำกัดอัตราการขอ OTP สูงสุดไม่เกิน 10 ครั้งต่อ 60 วินาที เพื่อป้องกันการสแปม (Rate Limiting)
+   * ส่งไปยังอีเมลของบัญชีที่ยืนยันแล้วเท่านั้น และจำกัดอัตราการขอ OTP สูงสุดไม่เกิน 10 ครั้งต่อ 60 วินาที
    */
   @Throttle({ auth: { limit: 10, ttl: 60000 } })
   @Post('sign-otp/request')
   async requestSignOtp(
     @CurrentUser() user: Account,       // ผู้ใช้งานที่ล็อกอินอยู่ในระบบขณะนี้
-    @Body() body: RequestSignOtpDto,   // ข้อมูล Body จากคำขอ (อาจมี email ที่ส่งมาใหม่)
-    @Req() req: any,                   // คำขอ HTTP Request เพื่อดึง IP address
+    @Body() _body: RequestSignOtpDto,   // ไม่รับ email จาก request body
+    @Req() req: any,                    // คำขอ HTTP Request เพื่อดึง IP address
   ) {
     // ดึงหมายเลข IP ของผู้ใช้งาน (รองรับทั้ง direct IP และ IP ผ่าน Proxy / Cloudflare)
     const ip = req.ip || req.headers['x-forwarded-for'];
-    // ใช้อีเมลที่ส่งมาใน Body หรือหากไม่มีให้ใช้อีเมลประจำบัญชีผู้ใช้
-    const targetEmail = body?.email?.trim().toLowerCase() || user.email;
+    // ส่ง OTP ไปที่อีเมลของบัญชีที่ยืนยันแล้วเท่านั้น
+    const targetEmail = user.email;
 
-    // หากบัญชีไม่มีอีเมล และไม่ได้ระบุอีเมลมา ให้แจ้งเตือนปฏิเสธ
-    if (!targetEmail) {
-      throw new BadRequestException('ไม่พบอีเมลของบัญชีนี้ กรุณาระบุหรือตั้งค่าอีเมลในหน้าจัดการบัญชีก่อน');
-    }
-
-    // หากบัญชียังไม่เคยบันทึกอีเมล ให้บันทึกอีเมลนี้ลงในฐานข้อมูลผู้ใช้ทันที
-    if (!user.email) {
-      user.email = targetEmail;
-      user.emailVerified = true;
-      await this.db.persistAccount(user);
+    if (!targetEmail || !user.emailVerified) {
+      throw new BadRequestException('กรุณายืนยันอีเมลของบัญชีก่อนลงนาม');
     }
 
     // ตรวจสอบ Rate Limiting รายบุคคล: ต้องเว้นระยะห่างการขอ OTP ใหม่ 60 วินาที
@@ -676,10 +782,11 @@ export class AuthController {
     // บันทึกรายการ OTP (เฉพาะ Hash, อีเมลปลายทาง, เวลาหมดอายุ) ลงในฐานข้อมูล
     await this.db.createSignOtp(user.id, targetEmail, codeHash, expiresAt);
 
-    // ตรวจสอบว่าเปิดโหมดจำลอง OTP ชั่วคราว (OTP_MOCK_MODE=true) หรือปลายทางเป็นอีเมลจำลองของระบบเดโมหรือไม่
-    const isOtpMockMode = process.env.OTP_MOCK_MODE?.trim().toLowerCase() === 'true';
-    const isMockEmail = isDemoEmail(targetEmail);
-    const shouldMockOtp = isMockEmail || isOtpMockMode;
+    // คืน demoOtp และใช้ OTP_MOCK_MODE ได้เฉพาะตอน DEMO_MODE=true เท่านั้น
+    const isDemoMode = process.env.DEMO_MODE === 'true';
+    const isOtpMockMode = isDemoMode && process.env.OTP_MOCK_MODE?.trim().toLowerCase() === 'true';
+    const isMockEmail = isDemoMode && isDemoEmail(targetEmail);
+    const shouldMockOtp = isDemoMode && (Boolean(user.isDemo) || isMockEmail || isOtpMockMode);
 
     // ส่งรหัส OTP ผ่าน EmailService:
     // - หากเป็นโหมดจำลอง (shouldMockOtp = true): จะข้ามการส่งอีเมลจริงและใช้วิธีจำลอง
@@ -718,8 +825,7 @@ export class AuthController {
       maskedEmail: masked,
       expiresInSeconds: 300,        // รหัสหมดอายุใน 300 วินาที (5 นาที)
       resendCooldownSeconds: 60,   // เว้นระยะขอใหม่ได้ใน 60 วินาที
-      // หากเป็นบัญชีทดสอบ, อีเมลจำลอง, หรือเปิด OTP_MOCK_MODE=true จะแนบ demoOtp ไปให้กรอกบนหน้าเว็บ
-      ...(user.isDemo || shouldMockOtp ? { demoOtp: otp } : {}),
+      ...(isDemoMode && (user.isDemo || shouldMockOtp) ? { demoOtp: otp } : {}),
     };
   }
 
