@@ -3,7 +3,6 @@ import * as crypto from 'crypto';
 import { Account, DEFAULT_PERMISSIONS, Role } from '@japjong/shared';
 import { DbService } from '../../db/db.service';
 import { hashSecret } from '../secret';
-import { SearchResidenceDto } from './gov-sso.dto';
 
 export interface IamGovUser {
   id: string;
@@ -339,33 +338,6 @@ export class GovSsoService {
       ...result,
       authenticated: true,
     };
-  }
-
-  /**
-   * Proxy ค้นหาบ้านและที่อยู่จาก IAM-GOV Residence API
-   */
-  async searchResidences(params: SearchResidenceDto) {
-    const qs = new URLSearchParams();
-    for (const [key, val] of Object.entries(params)) {
-      if (val !== undefined && val !== null && String(val).trim() !== '') {
-        qs.append(key, String(val).trim());
-      }
-    }
-
-    const searchUrl = `${this.getIamApiUrl()}/e-services/residences/search?${qs.toString()}`;
-    const response = await fetch(searchUrl, {
-      method: 'GET',
-      headers: {
-        'x-api-key': this.getApiKey(),
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (!response.ok) {
-      throw new UnauthorizedException(`ค้นหาที่อยู่จาก IAM-GOV ล้มเหลว (${response.status})`);
-    }
-
-    return response.json();
   }
 
   /**

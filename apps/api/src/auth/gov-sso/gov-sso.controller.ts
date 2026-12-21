@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth.guard';
@@ -6,7 +6,6 @@ import {
   GovSsoCallbackDto,
   GovSsoExchangeDto,
   GovSsoPasswordLoginDto,
-  SearchResidenceDto,
 } from './gov-sso.dto';
 import { GovSsoService } from './gov-sso.service';
 
@@ -37,19 +36,6 @@ export class GovSsoController {
   @ApiOperation({ summary: 'แลก SSO session token จาก Gov Center เป็นเซสชันของระบบจับจอง' })
   async ssoSession(@Body() body: GovSsoExchangeDto) {
     return this.ssoService.exchangeSsoSession(body.sessionToken);
-  }
-}
-
-@ApiTags('GovCenter Residences')
-@Controller('residences')
-export class GovResidenceController {
-  constructor(private readonly ssoService: GovSsoService) {}
-
-  @Public()
-  @Get('search')
-  @ApiOperation({ summary: 'ค้นหาข้อมูลที่อยู่ / บ้านจาก IAM-GOV Residence API' })
-  async search(@Query() query: SearchResidenceDto) {
-    return this.ssoService.searchResidences(query);
   }
 }
 
