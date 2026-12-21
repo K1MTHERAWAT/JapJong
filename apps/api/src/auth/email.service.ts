@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Resend } from 'resend';
+import nodemailer, { type Transporter } from 'nodemailer';
 
 // โครงสร้างผลลัพธ์การส่งรหัส OTP
 export interface SendOtpResult {
   success: boolean;  // สำเร็จหรือไม่ (true/false)
-  id?: string;       // รหัสอ้างอิงอีเมลจาก Resend (ถ้าส่งสำเร็จ)
+  id?: string;       // รหัสอ้างอิงอีเมล (Message ID) จาก SMTP (ถ้าส่งสำเร็จ)
   error?: string;    // ข้อความแจ้งเตือนข้อผิดพลาด (ถ้าส่งไม่สำเร็จ)
 }
 
@@ -38,42 +38,46 @@ export function isDemoEmail(email?: string | null): boolean {
 export class EmailService {
   // สร้าง Logger สำหรับบันทึกข้อความลง Console/Log ของ NestJS
   private readonly logger = new Logger(EmailService.name);
-  // ตัวแปรเก็บ Resend SDK Client instance (ค่าเริ่มต้นเป็น null)
-  private resend: Resend | null = null;
+  // ตัวแปรเก็บ Nodemailer SMTP Transporter instance (ค่าเริ่มต้นเป็น null)
+  private transporter: Transporter | null = null;
 
   constructor() {
-    // กำหนดค่าเริ่มต้นและเชื่อมต่อ Resend Client ทันทีที่ Service ถูกสร้าง
-    this.ensureClient();
+    // กำหนดค่าเริ่มต้นและเตรียม SMTP Transporter ทันทีที่ Service ถูกสร้าง
+    this.ensureTransporter();
   }
 
   /**
-   * ฟังก์ชันสร้างและเตรียมความพร้อมของ Resend Client แบบ Singleton
-   * หากสร้างไว้แล้วจะคืนค่าเดิมทันที หรือโหลดจาก RESEND_API_KEY ใน Environment
+   * ฟังก์ชันสร้างและเตรียมความพร้อมของ Nodemailer Transporter แบบ Singleton
+   * หากสร้างไว้แล้วจะคืนค่าเดิมทันที หรือโหลดจาก SMTP_* ใน Environment
    */
-  private ensureClient(): Resend | null {
-    // ถ้าเคย Initialize Client ไว้แล้ว ให้คืนค่าตัวเดิมทันที (ไม่ต้องสร้างใหม่)
-    if (this.resend) return this.resend;
+  private ensureTransporter(): Transporter | null {
+    if (this.transporter) return this.transporter;
 
-    // อ่านค่า API Key จาก Environment Variable
-    const apiKey = process.env.RESEND_API_KEY?.trim();
+    const user = process.env.SMTP_USER?.trim();
+    const pass = process.env.SMTP_PASS?.trim();
+    const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
+    const parsedPort = Number(process.env.SMTP_PORT?.trim() || '465');
+    const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 465;
 
-    if (apiKey) {
+    if (user && pass) {
       try {
-        // สร้าง Resend Client Instance ด้วย API Key
-        this.resend = new Resend(apiKey);
-        this.logger.log('Resend client initialized successfully.');
+        this.transporter = nodemailer.createTransport({
+          host,
+          port,
+          secure: port === 465,
+          auth: { user, pass },
+        });
+        this.logger.log(`SMTP transporter initialized (${host}:${port} as ${user}).`);
       } catch (err) {
-        // หากเกิดข้อผิดพลาดในการสร้าง Client ให้บันทึก Error ลง Log
-        this.logger.error('Failed to initialize Resend client:', err);
+        this.logger.error('Failed to initialize SMTP transporter:', err);
       }
     } else {
-      // หากไม่มี API Key ให้แจ้งเตือนว่าระบบจะทำงานในโหมดจำลอง (Console Log)
       this.logger.warn(
-        'RESEND_API_KEY is not set. OTP emails will be logged to console in demo/development mode.',
+        'SMTP_USER / SMTP_PASS is not set. OTP emails will be logged to console in demo/development mode.',
       );
     }
 
-    return this.resend;
+    return this.transporter;
   }
 
   /**
@@ -95,11 +99,11 @@ export class EmailService {
     // ตรวจสอบว่าต้องทำงานในโหมดเดโมหรือไม่ (ดูจาก options หรือโดเมนอีเมลจำลอง)
     const isDemo = Boolean(options?.isDemo || isDemoEmail(toEmail));
 
-    // โหมดเดโม: ข้ามการเรียก Resend จริง เพื่อป้องกัน Error 403 จากอีเมลจำลองที่ยังไม่ได้รับอนุญาต
+    // โหมดเดโม: ข้ามการส่งอีเมลจริง เพื่อป้องกันการส่งออกไปยังอีเมลจำลอง
     if (isDemo) {
       this.logger.log(
         `\n========================================\n` +
-        `📨 [DEMO RESEND EMAIL DISPATCH (โหมดเดโม)]\n` +
+        `📨 [DEMO EMAIL DISPATCH (โหมดเดโม)]\n` +
         `To: ${toEmail} (${recipientName || 'User'})\n` +
         `Subject: ${subject}\n` +
         `OTP CODE: >>> ${otpCode} <<<\n` +
@@ -116,9 +120,10 @@ export class EmailService {
       return { success: true, id: 'mock-local-dispatch' };
     }
 
-    // กำหนดชื่อและอีเมลผู้ส่ง (ดึงจาก RESEND_FROM หรือใช้ค่ามาตรฐาน onboarding@resend.dev)
+    // กำหนดชื่อและอีเมลผู้ส่ง (ดึงจาก SMTP_FROM หรือใช้ SMTP_USER)
+    const smtpUser = process.env.SMTP_USER?.trim() || 'noreply@gmail.com';
     const fromAddress =
-      process.env.RESEND_FROM?.trim() || 'Jongwen อบต.[บิซ่า] <onboarding@resend.dev>';
+      process.env.SMTP_FROM?.trim() || `"JapJong อบต." <${smtpUser}>`;
 
     // เทมเพลตเนื้อหาอีเมล HTML แบบทางการ สวยงาม อ่านง่ายบนมือถือและคอมพิวเตอร์
     const htmlContent = `
@@ -184,39 +189,31 @@ export class EmailService {
 </html>
     `.trim();
 
-    // ดึง instance ของ Resend Client
-    const client = this.ensureClient();
-    if (client) {
+    // ดึง instance ของ Nodemailer SMTP Transporter
+    const transporter = this.ensureTransporter();
+    if (transporter) {
       try {
-        // ยิงคำขอส่งอีเมลผ่าน Resend API ไปยังเซิร์ฟเวอร์จริง
-        const { data, error } = await client.emails.send({
+        // ส่งอีเมลผ่าน Gmail SMTP (Nodemailer)
+        const info = await transporter.sendMail({
           from: fromAddress,
-          to: [toEmail],
+          to: toEmail,
           subject,
           html: htmlContent,
         });
 
-        // หากทาง Resend API ตอบกลับ Error กลับมา
-        if (error) {
-          this.logger.error(`Resend API Error sending to ${toEmail}:`, error);
-          return { success: false, error: error.message };
-        }
-
-        // หากส่งสำเร็จ บันทึก log หมายเลขอ้างอิง และคืนค่าสำเร็จ
-        this.logger.log(`Resend email delivered successfully to ${toEmail} (ID: ${data?.id})`);
-        return { success: true, id: data?.id };
+        this.logger.log(`SMTP email delivered successfully to ${toEmail} (ID: ${info.messageId})`);
+        return { success: true, id: info.messageId };
       } catch (err: unknown) {
-        // จัดการกรณีเกิด Network Exception ในระหว่างเรียก API
         const msg = err instanceof Error ? err.message : String(err);
-        this.logger.error(`Failed to dispatch email via Resend to ${toEmail}:`, err);
+        this.logger.error(`Failed to dispatch email via SMTP to ${toEmail}:`, err);
         return { success: false, error: msg };
       }
     }
 
-    // กรณีไม่มีการตั้งค่า RESEND_API_KEY ให้แสดง OTP ลงใน Console Log แทน
+    // กรณีไม่มีการตั้งค่า SMTP_USER / SMTP_PASS ให้แสดง OTP ลงใน Console Log แทน
     this.logger.log(
       `\n========================================\n` +
-      `📨 [DEMO / DEV RESEND EMAIL DISPATCH (NO API KEY)]\n` +
+      `📨 [DEMO / DEV EMAIL DISPATCH (NO SMTP CONFIG)]\n` +
       `To: ${toEmail} (${recipientName || 'User'})\n` +
       `Subject: ${subject}\n` +
       `OTP CODE: >>> ${otpCode} <<<\n` +

@@ -237,7 +237,7 @@ export function SignOtpVerifier({
           <div className="w-7 h-7 rounded-lg bg-brand-tint text-brand-ink flex items-center justify-center shrink-0">
             <Icon name="shield-check" className="w-4 h-4" />
           </div>
-          <b className="text-[15px] text-ink">ยืนยันตัวตนด้วยรหัส OTP ทางอีเมล (Resend)</b>
+          <b className="text-[15px] text-ink">ยืนยันตัวตนด้วยรหัส OTP ทางอีเมล</b>
         </div>
         <p className="text-[12.5px] text-ink-mute leading-relaxed pl-9">
           ระบบความปลอดภัย 2 ขั้นตอน (2FA) แทนรหัส PIN เดิม ยืนยันเพียงครั้งเดียวสามารถลงนามเอกสารในคิวได้ต่อเนื่องตลอดเซสชัน

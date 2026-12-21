@@ -682,17 +682,17 @@ export class AuthController {
     const shouldMockOtp = isMockEmail || isOtpMockMode;
 
     // ส่งรหัส OTP ผ่าน EmailService:
-    // - หากเป็นโหมดจำลอง (shouldMockOtp = true): จะข้าม Resend จริงและใช้วิธีจำลองเพื่อไม่ให้ติด Error
-    // - หากเป็นอีเมลจริง (shouldMockOtp = false): จะส่งผ่าน Resend จริงเข้ากล่องจดหมายผู้รับเสมอ
+    // - หากเป็นโหมดจำลอง (shouldMockOtp = true): จะข้ามการส่งอีเมลจริงและใช้วิธีจำลอง
+    // - หากเป็นอีเมลจริง (shouldMockOtp = false): จะส่งผ่าน Gmail SMTP จริงเข้ากล่องจดหมายผู้รับเสมอ
     const sendResult = await this.emailService.sendSignOtpEmail(
       targetEmail,
       otp,
       user.name,
       { isDemo: shouldMockOtp },
     );
-    // หาก Resend เกิดข้อผิดพลาดในการส่งจริง ให้แจ้ง Error ทันที
+    // หากเกิดข้อผิดพลาดในการส่งอีเมลจริง ให้แจ้ง Error ทันที
     if (!sendResult.success) {
-      throw new BadRequestException(`ไม่สามารถส่งรหัส OTP ผ่าน Resend ได้: ${sendResult.error}`);
+      throw new BadRequestException(`ไม่สามารถส่งรหัส OTP ทางอีเมลได้: ${sendResult.error}`);
     }
 
     // ซ่อนตัวอักษรบางส่วนของอีเมล เช่น ki***@gmail.com สำหรับแสดงบนหน้าจอและ Audit Log
@@ -702,7 +702,7 @@ export class AuthController {
     await this.db.log(
       'user',
       'ขอรหัส OTP สำหรับยืนยันการลงนาม',
-      `ส่งรหัส OTP 6 หลักไปยัง ${masked} (${shouldMockOtp ? 'โหมดเดโม (Mock)' : 'Resend จริง'})`,
+      `ส่งรหัส OTP 6 หลักไปยัง ${masked} (${shouldMockOtp ? 'โหมดเดโม (Mock)' : 'SMTP จริง'})`,
       {
         id: user.id,
         name: user.name,
