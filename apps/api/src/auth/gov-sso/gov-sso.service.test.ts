@@ -132,5 +132,25 @@ describe('GovSsoService', () => {
       );
     });
   });
+
+  describe('loginWithPassword', () => {
+    it('sends only email and password in JSON body without extra service property', async () => {
+      const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ code: 'mock-sso-code' }),
+      } as any);
+
+      const result = await service.loginWithPassword('Citizen@GovCenter.co', 'secret123');
+      expect(result.success).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      const [url, init] = fetchSpy.mock.calls[0];
+      expect(String(url)).toContain('/auth/login?service=');
+      expect(JSON.parse(String(init?.body))).toEqual({
+        email: 'citizen@govcenter.co',
+        password: 'secret123',
+      });
+    });
+  });
 });
 

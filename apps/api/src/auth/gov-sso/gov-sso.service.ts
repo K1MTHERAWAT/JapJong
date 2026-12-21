@@ -176,7 +176,6 @@ export class GovSsoService {
         body: JSON.stringify({
           email: cleanEmail,
           password: cleanPassword,
-          service: serviceCode,
         }),
         signal: AbortSignal.timeout(8000),
       });
