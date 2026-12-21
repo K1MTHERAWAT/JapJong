@@ -30,3 +30,18 @@ export async function verifySecret(hashed: string | null | undefined, secret: st
     return false;
   }
 }
+
+const DEV_OTP_FALLBACK = 'japjong_sign_otp_secret_salt';
+
+/**
+ * ดึงค่า OTP_SECRET สำหรับทำ HMAC SHA-256 ของรหัส OTP
+ * ในโหมด production บังคับต้องตั้งค่า OTP_SECRET เสมอ (ห้ามใช้ค่าสำรอง)
+ */
+export function getOtpSecret(): string {
+  const secret = process.env.OTP_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('OTP_SECRET environment variable is required in production');
+  }
+  return DEV_OTP_FALLBACK;
+}

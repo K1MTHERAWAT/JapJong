@@ -39,6 +39,7 @@ function loadLocalEnv(): void {
 loadLocalEnv();
 
 import { AppModule } from './app.module';
+import { getOtpSecret } from './auth/secret';
 import { SystemMonitorService } from './monitor/system-monitor.service';
 
 let processCrashHandlersRegistered = false;
@@ -47,6 +48,9 @@ let processCrashHandlersRegistered = false;
  * สร้างและตั้งค่า NestJS Express Application (ใช้ร่วมกันทั้ง Standalone Server และ Vercel Serverless)
  */
 export async function createApp(): Promise<NestExpressApplication> {
+  // บังคับตรวจสอบ OTP_SECRET ตั้งแต่ตอนเริ่มรันในโหมด production
+  getOtpSecret();
+
   // สร้างอินสแตนซ์ของ NestJS Express Application ปิด bodyParser อัตโนมัติเพื่อปรับแต่งเอง
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   // กำหนดคำนำหน้าเส้นทาง API ทั้งหมดเป็น /api

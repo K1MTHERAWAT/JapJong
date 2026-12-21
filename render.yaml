@@ -36,4 +36,6 @@ services:
         sync: false
       - key: LINE_LOGIN_CALLBACK_URL
         sync: false
+      - key: OTP_SECRET
+        sync: false
 

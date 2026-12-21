@@ -39,7 +39,7 @@ import {
   recordFailure,
   requireDrawnSignature,
 } from './auth.guard';
-import { hashSecret, verifySecret } from './secret';
+import { getOtpSecret, hashSecret, verifySecret } from './secret';
 import {
   ChangePasswordDto,
   DemoLoginDto,
@@ -666,7 +666,7 @@ export class AuthController {
     }
 
     const otp = crypto.randomInt(100000, 1000000).toString();
-    const salt = process.env.OTP_SECRET || 'japjong_sign_otp_secret_salt';
+    const salt = getOtpSecret();
     const codeHash = crypto.createHmac('sha256', salt).update(otp).digest('hex');
     const now = Date.now();
     this.emailVerifyOtps.set(user.id, {
@@ -713,7 +713,7 @@ export class AuthController {
       throw new BadRequestException('รหัสยืนยันอีเมลหมดอายุแล้ว กรุณาขอรหัสใหม่');
     }
 
-    const salt = process.env.OTP_SECRET || 'japjong_sign_otp_secret_salt';
+    const salt = getOtpSecret();
     const inputHash = crypto.createHmac('sha256', salt).update(String(body.otp || '').trim()).digest('hex');
     const a = Buffer.from(inputHash, 'hex');
     const b = Buffer.from(record.codeHash, 'hex');
@@ -772,7 +772,7 @@ export class AuthController {
     // สุ่มสร้างรหัส OTP 6 หลักที่ปลอดภัยด้วย Node.js Crypto (ตั้งแต่ 100000 ถึง 999999)
     const otp = crypto.randomInt(100000, 1000000).toString();
     // Salt ลับสำหรับเข้ารหัสทางเดียว (HMAC SHA-256)
-    const salt = process.env.OTP_SECRET || 'japjong_sign_otp_secret_salt';
+    const salt = getOtpSecret();
     // ทำ Hash ของรหัส OTP เพื่อไม่เก็บรหัสผ่านตัวจริงลงฐานข้อมูล (ป้องกันฐานข้อมูลรั่วไหล)
     const codeHash = crypto.createHmac('sha256', salt).update(otp).digest('hex');
 
@@ -863,7 +863,7 @@ export class AuthController {
     }
 
     // เข้ารหัส OTP ที่ผู้ใช้กรอกเข้ามาด้วย HMAC SHA-256 เพื่อนำไปเปรียบเทียบกับค่า Hash ในฐานข้อมูล
-    const salt = process.env.OTP_SECRET || 'japjong_sign_otp_secret_salt';
+    const salt = getOtpSecret();
     const submittedHash = crypto.createHmac('sha256', salt).update(submittedOtp).digest('hex');
 
     // หากรหัสผ่านที่ส่งมาไม่ตรงกับ Hash ในฐานข้อมูล
