@@ -4,7 +4,10 @@ dist
 out
 *.tsbuildinfo
 .env
-.env.local
+.env.*
+!.env.example
+!.env.staging.example
+!.env.production.example
 coverage
 logs
 .DS_Store

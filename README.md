@@ -888,6 +888,13 @@ erDiagram
 
 > **ตัวแปรสภาพแวดล้อมเพิ่มเติมสำหรับแจ้งเตือนระบบล่ม (`.env`):** `ALERT_WEBHOOK_URL` (รองรับ Discord, Slack, Generic JSON), `ALERT_EMAIL_TO` (คั่นด้วย `,`), `ALERT_COOLDOWN_MS` (ค่าเริ่มต้น `60000`), และ `LOG_DIR` (ค่าเริ่มต้น `./logs` หรือ `/tmp/japjong-logs` บน Serverless)
 
+### 10. การแยกระบบ Dev / Staging / Production และรหัสลับ (Environment Separation)
+| สภาพแวดล้อม | Branch | Compose / ไฟล์ตั้งค่า | พอร์ตเริ่มต้น | ตัวแปรรหัสลับที่ต้องแยกกัน (ไม่ใช้ร่วมกัน) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Dev** | feature / local | `docker-compose.yml` + `.env` ([`.env.example`](.env.example)) | Web `3020` / API `4020` | `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET` (Local DB) |
+| **Staging** | `staging` | `docker-compose.staging.yml` + `.env.staging` ([`.env.staging.example`](.env.staging.example)) | Web `3021` / API `4021` | `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET`, `E_SERVICE_API_KEY`, `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`, `SMTP_PASS`, `ALERT_WEBHOOK_URL`, GitHub Environment `staging` (`VM_HOST`, `VM_USER`, `VM_SSH_KEY`) |
+| **Production** | `main` | `docker-compose.prod.yml` + `.env` ([`.env.production.example`](.env.production.example)) | Web `3020` / API `4020` | `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET`, `E_SERVICE_API_KEY`, `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`, `SMTP_PASS`, `ALERT_WEBHOOK_URL`, GitHub Environment `production` (`VM_HOST`, `VM_USER`, `VM_SSH_KEY`) |
+
 ---
 
 ## มาตรฐานการทดสอบและการรับประกันคุณภาพ (Quality Assurance)

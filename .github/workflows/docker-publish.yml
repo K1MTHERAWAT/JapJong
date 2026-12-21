@@ -2,15 +2,41 @@ name: Build & Push Docker Images (GHCR)
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
 
 jobs:
+  resolve-env:
+    name: Resolve Target Environment
+    runs-on: ubuntu-latest
+    outputs:
+      deploy_env: ${{ steps.set-env.outputs.deploy_env }}
+      image_tag: ${{ steps.set-env.outputs.image_tag }}
+      compose_file: ${{ steps.set-env.outputs.compose_file }}
+      remote_dir: ${{ steps.set-env.outputs.remote_dir }}
+    steps:
+      - id: set-env
+        shell: bash
+        run: |
+          if [ "${{ github.ref_name }}" = "staging" ]; then
+            echo "deploy_env=staging" >> "$GITHUB_OUTPUT"
+            echo "image_tag=staging" >> "$GITHUB_OUTPUT"
+            echo "compose_file=docker-compose.staging.yml" >> "$GITHUB_OUTPUT"
+            echo "remote_dir=~/intern/JapJong-staging" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy_env=production" >> "$GITHUB_OUTPUT"
+            echo "image_tag=latest" >> "$GITHUB_OUTPUT"
+            echo "compose_file=docker-compose.prod.yml" >> "$GITHUB_OUTPUT"
+            echo "remote_dir=~/intern/JapJong" >> "$GITHUB_OUTPUT"
+          fi
+
   build-and-push:
-    name: Build & Push API + Web to GHCR
+    name: Build & Push API + Web to GHCR (${{ needs.resolve-env.outputs.deploy_env }})
+    needs: resolve-env
+    environment: ${{ needs.resolve-env.outputs.deploy_env }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -50,19 +76,20 @@ jobs:
           target: ${{ matrix.target }}
           push: true
           tags: |
-            ${{ steps.meta.outputs.image }}:latest
+            ${{ steps.meta.outputs.image }}:${{ needs.resolve-env.outputs.image_tag }}
             ${{ steps.meta.outputs.image }}:${{ github.sha }}
           build-args: |
             API_ORIGIN=${{ vars.API_ORIGIN || 'http://api:4020' }}
             NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || '' }}
             NEXT_PUBLIC_DEMO=${{ vars.NEXT_PUBLIC_DEMO || 'false' }}
             NEXT_PUBLIC_REGISTRATION_OPEN=${{ vars.NEXT_PUBLIC_REGISTRATION_OPEN || 'true' }}
-          cache-from: type=gha,scope=${{ matrix.target }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+          cache-from: type=gha,scope=${{ needs.resolve-env.outputs.deploy_env }}-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ needs.resolve-env.outputs.deploy_env }}-${{ matrix.target }}
 
   deploy:
-    name: Auto-Deploy to VM
-    needs: build-and-push
+    name: Auto-Deploy to VM (${{ needs.resolve-env.outputs.deploy_env }})
+    needs: [resolve-env, build-and-push]
+    environment: ${{ needs.resolve-env.outputs.deploy_env }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -74,6 +101,8 @@ jobs:
           VM_USER: ${{ secrets.VM_USER }}
           VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
           VM_PORT: ${{ secrets.VM_PORT }}
+          COMPOSE_FILE: ${{ needs.resolve-env.outputs.compose_file }}
+          REMOTE_DIR: ${{ needs.resolve-env.outputs.remote_dir }}
         shell: bash
         run: |
           if [ -z "$VM_HOST" ] || [ -z "$VM_USER" ] || [ -z "$VM_SSH_KEY" ]; then
@@ -87,6 +116,6 @@ jobs:
           chmod 600 ~/.ssh/vm_deploy_key
           ssh-keyscan -p "$PORT" -H "$VM_HOST" >> ~/.ssh/known_hosts
 
-          scp -P "$PORT" -i ~/.ssh/vm_deploy_key docker-compose.prod.yml "$VM_USER@$VM_HOST:~/intern/JapJong/docker-compose.prod.yml"
-          ssh -p "$PORT" -i ~/.ssh/vm_deploy_key "$VM_USER@$VM_HOST" "cd ~/intern/JapJong && docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d && docker image prune -f"
-
+          ssh -p "$PORT" -i ~/.ssh/vm_deploy_key "$VM_USER@$VM_HOST" "mkdir -p $REMOTE_DIR"
+          scp -P "$PORT" -i ~/.ssh/vm_deploy_key "$COMPOSE_FILE" "$VM_USER@$VM_HOST:$REMOTE_DIR/$COMPOSE_FILE"
+          ssh -p "$PORT" -i ~/.ssh/vm_deploy_key "$VM_USER@$VM_HOST" "cd $REMOTE_DIR && docker compose -f $COMPOSE_FILE pull && docker compose -f $COMPOSE_FILE up -d && docker image prune -f"
