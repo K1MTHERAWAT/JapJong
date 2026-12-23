@@ -786,7 +786,7 @@ describe('RequestsController Unit Tests', () => {
         'STAFF',
         expect.stringContaining('ผู้ยืมส่งคืนอุปกรณ์แล้ว รอตรวจสภาพ'),
         expect.any(String),
-        '/borrow/my',
+        '/borrow/my?tab=inspect&id=r-br-return',
       );
     });
 

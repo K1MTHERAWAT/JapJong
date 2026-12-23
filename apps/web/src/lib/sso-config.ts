@@ -57,7 +57,7 @@ function resolveApiBaseUrl(): string {
 }
 
 export function resolveIamApiUrl(): string {
-  return (process.env.NEXT_PUBLIC_IAM_API_URL || 'https://api-uat-auth.govcenter.co').replace(/\/+$/, '');
+  return (process.env.NEXT_PUBLIC_IAM_API_URL || 'https://uat-api-auth.govcenter.co').replace(/\/+$/, '');
 }
 
 export function resolveGovLineChannelId(): string {

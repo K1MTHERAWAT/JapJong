@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module';
 import { DbService } from '../src/db/db.service';
 import { RequestsController } from '../src/requests/requests.controller';
 import { ResourcesController } from '../src/resources/resources.controller';
+import { MOCK_PASSWORD } from '../src/demo-data/accounts';
 
 describe('Regression & Concurrency Performance Testing (PHASE 8)', () => {
   let app: INestApplication;
@@ -43,13 +44,13 @@ describe('Regression & Concurrency Performance Testing (PHASE 8)', () => {
     // Login citizen 1 (somchai)
     const c1 = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ username: 'somchai', password: 'Demo1234' });
+      .send({ username: 'somchai', password: MOCK_PASSWORD });
     citizen1Token = c1.body.token;
 
     // Login citizen 2 (manee)
     const c2 = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ username: 'manee', password: 'Demo1234' });
+      .send({ username: 'manee', password: MOCK_PASSWORD });
     citizen2Token = c2.body.token;
   });
 

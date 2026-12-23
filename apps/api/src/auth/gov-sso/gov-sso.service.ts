@@ -64,7 +64,7 @@ export class GovSsoService {
   constructor(private readonly db: DbService) {}
 
   private getIamApiUrl(): string {
-    return (process.env.IAM_API_URL || 'https://api-uat-auth.govcenter.co').replace(/\/+$/, '');
+    return (process.env.IAM_API_URL || 'https://uat-api-auth.govcenter.co').replace(/\/+$/, '');
   }
 
   private getServiceCode(): string {
