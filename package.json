@@ -20,12 +20,14 @@
     "db:seed": "pnpm --filter @japjong/api prisma:seed",
     "db:migrate-railway": "pnpm --filter @japjong/api prisma:migrate-railway",
     "db:clear": "pnpm --filter @japjong/api exec tsx prisma/clear.ts",
-    "db:studio": "pnpm --filter @japjong/api prisma:studio"
+    "db:studio": "pnpm --filter @japjong/api prisma:studio",
+    "db:backup": "node scripts/backup-db.mjs",
+    "db:restore": "node scripts/restore-db.mjs"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "prisma": "6.19.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "prisma": {
     "schema": "apps/api/prisma/schema.prisma"

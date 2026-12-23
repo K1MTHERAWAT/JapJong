@@ -1,0 +1,48 @@
+name: Daily Supabase Database Backup
+
+on:
+  schedule:
+    # 00:00 Asia/Bangkok (UTC+7) = 17:00 UTC every day
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Target environment to back up'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - production
+          - staging
+
+jobs:
+  backup:
+    name: Backup Supabase DB (${{ github.event.inputs.target_env || 'production' }})
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.target_env || 'production' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install PostgreSQL 16 client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+
+      - name: Run Supabase Backup (14-day retention)
+        env:
+          APP_ENV: ${{ github.event.inputs.target_env || 'production' }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          BACKUP_RETENTION_DAYS: '14'
+        run: node scripts/backup-db.mjs --env "$APP_ENV"
+
+      - name: Upload Backup Artifact (14-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.event.inputs.target_env || 'production' }}-${{ github.run_id }}
+          path: backups/${{ github.event.inputs.target_env || 'production' }}/supabase-*
+          retention-days: 14

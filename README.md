@@ -895,6 +895,16 @@ erDiagram
 | **Staging** | `staging` | `docker-compose.staging.yml` + `.env.staging` ([`.env.staging.example`](.env.staging.example)) | Web `3021` / API `4021` | `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET`, `E_SERVICE_API_KEY`, `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`, `SMTP_PASS`, `ALERT_WEBHOOK_URL`, GitHub Environment `staging` (`VM_HOST`, `VM_USER`, `VM_SSH_KEY`) |
 | **Production** | `main` | `docker-compose.prod.yml` + `.env` ([`.env.production.example`](.env.production.example)) | Web `3020` / API `4020` | `DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET`, `E_SERVICE_API_KEY`, `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`, `SMTP_PASS`, `ALERT_WEBHOOK_URL`, GitHub Environment `production` (`VM_HOST`, `VM_USER`, `VM_SSH_KEY`) |
 
+### 11. การสำรองข้อมูล Supabase อัตโนมัติ (Daily Backup 00:00 & Retention 14 Days)
+* **สคริปต์:** `pnpm db:backup -- --env production` ([`scripts/backup-db.mjs`](scripts/backup-db.mjs)) และกู้คืนด้วย `pnpm db:restore -- --env staging --file backups/production/supabase-YYYYMMDD-HHMMSS.dump` ([`scripts/restore-db.mjs`](scripts/restore-db.mjs))
+* **ตั้งเวลาอัตโนมัติ (ทุกวันเวลา 00:00 น. เวลาไทย):**
+  * **GitHub Actions:** [`.github/workflows/db-backup.yml`](.github/workflows/db-backup.yml) รันทุกวัน `00:00 ICT` (`17:00 UTC`) พร้อมเก็บ Artifact และลบไฟล์เก่าเกิน **14 วัน** อัตโนมัติ
+  * **บน Linux VM (Cron):** เพิ่มใน `crontab -e`
+    ```cron
+    CRON_TZ=Asia/Bangkok
+    0 0 * * * cd ~/intern/JapJong && BACKUP_RETENTION_DAYS=14 node scripts/backup-db.mjs --env production >> logs/backup.log 2>&1
+    ```
+
 ---
 
 ## มาตรฐานการทดสอบและการรับประกันคุณภาพ (Quality Assurance)

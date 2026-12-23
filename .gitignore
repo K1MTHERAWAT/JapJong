@@ -10,5 +10,6 @@ out
 !.env.production.example
 coverage
 logs
+backups
 .DS_Store
 BookingV1-dev.zip
