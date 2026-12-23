@@ -61,7 +61,7 @@ export function resolveIamApiUrl(): string {
 }
 
 export function resolveGovLineChannelId(): string {
-  return (process.env.NEXT_PUBLIC_GOV_LINE_CHANNEL_ID || '2012811191').trim();
+  return (process.env.NEXT_PUBLIC_GOV_LINE_CHANNEL_ID || '2008782384').trim();
 }
 
 /**
