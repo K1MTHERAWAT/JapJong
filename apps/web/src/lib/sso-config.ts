@@ -34,8 +34,8 @@ function resolveCallbackUrlWithSource(): { url: string; source: string } {
   }
 
   return {
-    url: 'https://japjong.vercel.app/auth/callback',
-    source: 'fallback:https://japjong.vercel.app',
+    url: 'https://japjong-uat.biza.me/auth/callback',
+    source: 'fallback:https://japjong-uat.biza.me',
   };
 }
 
@@ -57,7 +57,7 @@ function resolveApiBaseUrl(): string {
 }
 
 export function resolveIamApiUrl(): string {
-  return (process.env.NEXT_PUBLIC_IAM_API_URL || 'https://api-auth.govcenter.co').replace(/\/+$/, '');
+  return (process.env.NEXT_PUBLIC_IAM_API_URL || 'https://api-uat-auth.govcenter.co').replace(/\/+$/, '');
 }
 
 export function resolveGovLineChannelId(): string {
@@ -207,7 +207,7 @@ export async function exchangeGovSsoCallback(payload: {
  */
 export function inspectGovCenterRedirectBehavior() {
   const { url: callbackUrl, source: callbackSource } = resolveCallbackUrlWithSource();
-  const iamAuthUrl = process.env.NEXT_PUBLIC_IAM_GOV_FRONTEND_URL || 'https://auth.govcenter.co';
+  const iamAuthUrl = process.env.NEXT_PUBLIC_IAM_GOV_FRONTEND_URL || 'https://uat-auth.govcenter.co';
   const iamApiUrl = resolveIamApiUrl();
   const serviceCode = process.env.NEXT_PUBLIC_E_SERVICE_CODE || 'jap-jong';
   const apiBaseUrl = resolveApiBaseUrl();
@@ -274,7 +274,7 @@ export function logGovSsoDiagnostic(stage: string) {
   console.log('5. IAM API URL (Direct SSO):', info.iamApiUrl);
   console.info(
     '✅ [โหมด Direct Gov Center SSO (TownTrack Pattern)]:',
-    `\n  • LINE Login ของ Gov Center -> ส่งตรงไป ${info.iamApiUrl}/auth/line/callback (ตรวจสอบกับฐานข้อมูล EService baseUrl="https://japjong.vercel.app")`,
+    `\n  • LINE Login ของ Gov Center -> ส่งตรงไป ${info.iamApiUrl}/auth/line/callback (ตรวจสอบกับฐานข้อมูล EService baseUrl="https://japjong-uat.biza.me")`,
     `\n  • Email/Password ของ Gov Center -> ส่งตรงไป POST ${info.apiBaseUrl}/api/auth/sso-login -> ${info.iamApiUrl}/auth/login?service=${info.serviceCode}`,
   );
   console.groupEnd();
@@ -283,7 +283,7 @@ export function logGovSsoDiagnostic(stage: string) {
 }
 
 export const ssoConfig: GovSsoConfig = {
-  iamAuthUrl: process.env.NEXT_PUBLIC_IAM_GOV_FRONTEND_URL || 'https://auth.govcenter.co',
+  iamAuthUrl: process.env.NEXT_PUBLIC_IAM_GOV_FRONTEND_URL || 'https://uat-auth.govcenter.co',
   serviceCode: process.env.NEXT_PUBLIC_E_SERVICE_CODE || 'jap-jong',
   get apiBaseUrl() {
     return resolveApiBaseUrl();

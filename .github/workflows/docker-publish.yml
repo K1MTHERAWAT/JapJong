@@ -89,6 +89,7 @@ jobs:
   deploy:
     name: Auto-Deploy to VM (${{ needs.resolve-env.outputs.deploy_env }})
     needs: [resolve-env, build-and-push]
+    if: needs.resolve-env.outputs.deploy_env == 'production'
     environment: ${{ needs.resolve-env.outputs.deploy_env }}
     runs-on: ubuntu-latest
     steps:
