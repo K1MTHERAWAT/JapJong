@@ -1,4 +1,4 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { Account, DEFAULT_PERMISSIONS, Role } from '@japjong/shared';
 import { DbService } from '../../db/db.service';
@@ -196,7 +196,7 @@ export class GovSsoService {
 
       loginData = await response.json();
     } catch (err: any) {
-      if (err instanceof UnauthorizedException) throw err;
+      if (err instanceof UnauthorizedException || err instanceof ConflictException) throw err;
       const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
       throw new UnauthorizedException(
         isTimeout
@@ -248,7 +248,7 @@ export class GovSsoService {
 
       return await this.generateSsoCodeWithBearer(String(accessToken));
     } catch (err: any) {
-      if (err instanceof UnauthorizedException) throw err;
+      if (err instanceof UnauthorizedException || err instanceof ConflictException) throw err;
       throw new UnauthorizedException(`ไม่สามารถแลก LINE Ticket กับ IAM-GOV: ${err?.message || 'Unknown error'}`);
     }
   }
@@ -280,6 +280,13 @@ export class GovSsoService {
       this.logger.warn(
         `[GovSSO] generate-code failed (${response.status}) for service=${this.getServiceCode()}: ${errMsg || 'no body'}`,
       );
+      if (response.status === 409) {
+        throw new ConflictException({
+          statusCode: 409,
+          errorCode: 'GOV_CONSENT_REQUIRED',
+          message: `ไม่สามารถสร้างรหัส SSO จาก Gov Center ได้ (409)${errMsg ? `: ${errMsg}` : ''}`,
+        });
+      }
       throw new UnauthorizedException(
         `ไม่สามารถสร้างรหัส SSO จาก Gov Center ได้ (${response.status})${errMsg ? `: ${errMsg}` : ''}`,
       );
@@ -330,7 +337,7 @@ export class GovSsoService {
       }
       return parsed as IamGovVerifyResult;
     } catch (err: any) {
-      if (err instanceof UnauthorizedException) throw err;
+      if (err instanceof UnauthorizedException || err instanceof ConflictException) throw err;
       const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
       const detail = isTimeout ? 'หมดเวลาการเชื่อมต่อ (Timeout)' : err?.message || 'Unknown error';
       this.logger.error(`Network or fetch error while verifying SSO code: ${detail}`, err?.stack);

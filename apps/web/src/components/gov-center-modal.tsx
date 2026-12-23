@@ -9,6 +9,7 @@ import { Icon } from '@/components/icons';
 import { setStoredAuth } from '@/lib/api';
 import {
   buildGovCenterLineAuthorizeUrl,
+  GovConsentRequiredError,
   loginGovCenterWithPassword,
   logGovSsoDiagnostic,
 } from '@/lib/sso-config';
@@ -133,6 +134,10 @@ export function GovCenterAuthPanel({
       onSuccess?.();
       router.push(roleHomePath(role));
     } catch (err) {
+      if (err instanceof GovConsentRequiredError) {
+        window.location.href = err.consentUrl;
+        return;
+      }
       setGovError(
         (err as Error).message ||
           (isRegister

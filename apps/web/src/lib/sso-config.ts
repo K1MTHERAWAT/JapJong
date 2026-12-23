@@ -131,6 +131,29 @@ export function buildGovCenterLineAuthorizeUrl(): {
 /**
  * สร้าง URL สำหรับพาผู้ใช้ไปหน้าสมัครสมาชิกของ Gov Center โดยตรง
  */
+export function buildGovCenterConsentUrl(): string {
+  const iamAuthUrl = (ssoConfig.iamAuthUrl || 'https://uat-auth.govcenter.co').replace(/\/+$/, '');
+  const state = generateGovSsoState();
+  const callbackUrlObj = new URL(resolveCallbackUrl());
+  callbackUrlObj.searchParams.set('state', state);
+
+  const url = new URL(`${iamAuthUrl}/auth/login`);
+  url.searchParams.set('service', ssoConfig.serviceCode);
+  url.searchParams.set('callback', callbackUrlObj.toString());
+  url.searchParams.set('state', state);
+  return url.toString();
+}
+
+export class GovConsentRequiredError extends Error {
+  readonly consentUrl: string;
+
+  constructor(message: string, consentUrl = buildGovCenterConsentUrl()) {
+    super(message);
+    this.name = 'GovConsentRequiredError';
+    this.consentUrl = consentUrl;
+  }
+}
+
 export function buildGovCenterRegisterUrl(): {
   registerUrl: string;
   state: string;
@@ -170,6 +193,9 @@ export async function loginGovCenterWithPassword(
       (Array.isArray(data?.message) ? data.message.join(', ') : data?.message) ||
       data?.error ||
       `เข้าสู่ระบบ Gov Center ไม่สำเร็จ (${response.status})`;
+    if (response.status === 409 || data?.errorCode === 'GOV_CONSENT_REQUIRED') {
+      throw new GovConsentRequiredError(msg);
+    }
     throw new Error(msg);
   }
   return data as SsoCallbackResult;
@@ -196,6 +222,9 @@ export async function exchangeGovSsoCallback(payload: {
       (Array.isArray(data?.message) ? data.message.join(', ') : data?.message) ||
       data?.error ||
       `การยืนยันตัวตนกับ Gov Center ไม่สำเร็จ (${response.status})`;
+    if (response.status === 409 || data?.errorCode === 'GOV_CONSENT_REQUIRED') {
+      throw new GovConsentRequiredError(msg);
+    }
     throw new Error(msg);
   }
   return data as SsoCallbackResult;

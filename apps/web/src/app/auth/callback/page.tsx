@@ -8,6 +8,7 @@ import { useAuth } from '@/components/auth-context';
 import {
   exchangeGovSsoCallback,
   GOV_SSO_STATE_KEY,
+  GovConsentRequiredError,
   logGovSsoDiagnostic,
   ssoConfig,
 } from '@/lib/sso-config';
@@ -101,6 +102,12 @@ function CallbackContent() {
         setDetailMessage('เข้าสู่ระบบสำเร็จ กำลังนำท่านเข้าสู่ระบบจับจอง...');
         router.replace(destination);
       } catch (err) {
+        if (err instanceof GovConsentRequiredError) {
+          setStatus('loading');
+          setDetailMessage('กรุณาตอบคำขอความยินยอมบน Gov Center กำลังนำท่านไปยังหน้ายินยอม...');
+          window.location.href = err.consentUrl;
+          return;
+        }
         const message =
           (err as Error)?.message || 'การยืนยันตัวตนกับ Gov Center ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
         console.group('[GovSSO Trace] ❌ เกิดข้อผิดพลาดที่หน้า Callback');
