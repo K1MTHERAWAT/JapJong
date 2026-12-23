@@ -269,7 +269,20 @@ export class GovSsoService {
     });
 
     if (!response.ok) {
-      throw new UnauthorizedException(`ไม่สามารถสร้างรหัส SSO จาก Gov Center ได้ (${response.status})`);
+      const errText = await response.text().catch(() => '');
+      let errMsg = '';
+      try {
+        const parsed = errText ? JSON.parse(errText) : null;
+        errMsg = parsed?.message ? String(parsed.message) : errText;
+      } catch {
+        errMsg = errText;
+      }
+      this.logger.warn(
+        `[GovSSO] generate-code failed (${response.status}) for service=${this.getServiceCode()}: ${errMsg || 'no body'}`,
+      );
+      throw new UnauthorizedException(
+        `ไม่สามารถสร้างรหัส SSO จาก Gov Center ได้ (${response.status})${errMsg ? `: ${errMsg}` : ''}`,
+      );
     }
 
     const data: any = await response.json();
