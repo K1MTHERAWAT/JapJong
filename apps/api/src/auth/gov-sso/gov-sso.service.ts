@@ -312,6 +312,7 @@ export class GovSsoService {
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': apiKey,
+          'x-e-service-code': this.getServiceCode(),
         },
         body: JSON.stringify({ code: trimmedCode }),
         signal: AbortSignal.timeout(8000),
