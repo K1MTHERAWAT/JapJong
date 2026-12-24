@@ -131,6 +131,38 @@ describe('GovSsoService', () => {
         'Invalid SSO code',
       );
     });
+
+    it('extracts phone from alternative IAM fields (phoneNumber / phone_number) and normalizes +66 prefix', async () => {
+      vi.spyOn(service, 'verifyCodeWithIam').mockResolvedValueOnce({
+        valid: true,
+        user: {
+          id: 'iam_phone_alt_1',
+          firstName: 'ทดสอบ',
+          lastName: 'เบอร์โทร',
+          role: 'USER',
+          email: 'line_u123@line.local',
+          phoneNumber: '+66812345678',
+        },
+      });
+
+      const res1 = await service.handleSsoCallback('real-code-phone-1');
+      expect(res1.account.phone).toBe('0812345678');
+
+      vi.spyOn(service, 'verifyCodeWithIam').mockResolvedValueOnce({
+        valid: true,
+        user: {
+          id: 'iam_phone_alt_2',
+          firstName: 'ทดสอบ',
+          lastName: 'สเนคเคส',
+          role: 'USER',
+          email: 'line_u456@line.local',
+          phone_number: '089-876-5432',
+        },
+      });
+
+      const res2 = await service.handleSsoCallback('real-code-phone-2');
+      expect(res2.account.phone).toBe('0898765432');
+    });
   });
 
   describe('loginWithPassword', () => {

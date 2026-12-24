@@ -12,6 +12,13 @@ export interface IamGovUser {
   lastName?: string;
   email?: string;
   phone?: string;
+  phoneNumber?: string;
+  phone_number?: string;
+  mobile?: string;
+  mobileNumber?: string;
+  mobile_number?: string;
+  tel?: string;
+  telephone?: string;
   role?: string;
   lineId?: string;
   pictureUrl?: string;
@@ -120,7 +127,7 @@ export class GovSsoService {
       throw new UnauthorizedException('ข้อมูลผู้ใช้งานจาก IAM-GOV ไม่ถูกต้องหรือไม่พบผู้ใช้');
     }
 
-    const account = await this.upsertAccountFromIam(iamUser, data.residences || []);
+    const account = await this.upsertAccountFromIam(iamUser, data.residences || [], data);
     const token = await this.db.createSession(account.id);
     if (!token) {
       throw new UnauthorizedException('ไม่สามารถสร้างเซสชันผู้ใช้งานได้');
@@ -361,14 +368,56 @@ export class GovSsoService {
     };
   }
 
+  private extractIamPhone(iamUser: IamGovUser, data?: IamGovVerifyResult): string {
+    const candidates = [
+      iamUser.phone,
+      iamUser.phoneNumber,
+      iamUser.phone_number,
+      iamUser.mobile,
+      iamUser.mobileNumber,
+      iamUser.mobile_number,
+      iamUser.tel,
+      iamUser.telephone,
+      iamUser.contactPhone,
+      iamUser.contact_phone,
+      iamUser.profile?.phone,
+      iamUser.profile?.phoneNumber,
+      iamUser.profile?.phone_number,
+      data?.phone,
+      data?.phoneNumber,
+      data?.phone_number,
+    ];
+    for (const raw of candidates) {
+      if (typeof raw !== 'string' && typeof raw !== 'number') continue;
+      let digits = String(raw).replace(/\D/g, '');
+      if (!digits) continue;
+      // แปลงรหัสประเทศ +66 / 66 นำหน้า (11 หลัก) ให้เป็น 0 นำหน้า (10 หลัก)
+      if (digits.startsWith('66') && digits.length === 11) {
+        digits = `0${digits.slice(2)}`;
+      }
+      return digits;
+    }
+    return '';
+  }
+
   /**
    * แม็ปข้อมูลจาก IAM-GOV User และ Residence Snapshot ลงตาราง Account ของจับจอง
    * รองรับทั้ง user.name และ firstName/lastName รวมถึงที่อยู่ทั้งแบบ camelCase และ snake_case
    */
-  private async upsertAccountFromIam(iamUser: IamGovUser, residences: IamGovResidence[]): Promise<Account> {
+  private async upsertAccountFromIam(
+    iamUser: IamGovUser,
+    residences: IamGovResidence[],
+    rawVerifyData?: IamGovVerifyResult,
+  ): Promise<Account> {
     const ssoUsername = `sso_${iamUser.id}`;
     const email = iamUser.email ? iamUser.email.trim().toLowerCase() : undefined;
-    const phoneDigits = iamUser.phone ? iamUser.phone.replace(/\D/g, '') : '';
+    const phoneDigits = this.extractIamPhone(iamUser, rawVerifyData);
+
+    if (!phoneDigits) {
+      this.logger.warn(
+        `[GovSSO] IAM-GOV ไม่ได้ส่งเบอร์โทรศัพท์สำหรับ iamUserId=${iamUser.id} (keys=${Object.keys(iamUser).join(',')})`,
+      );
+    }
 
     // ค้นหาบัญชีเดิมตาม SSO username, email หรือเบอร์โทร (ใน memory ก่อน แล้วตรวจสอบใน DB กรณีมีหลาย instance)
     let account = this.db.accounts.find(
@@ -466,8 +515,8 @@ export class GovSsoService {
         account.email = email;
         account.emailVerified = true;
       }
-      if (iamUser.phone) {
-        account.phone = iamUser.phone;
+      if (phoneDigits) {
+        account.phone = phoneDigits;
       }
       if (houseNo) account.addressHouseNo = String(houseNo);
       if (moo) account.addressMoo = String(moo);
@@ -493,7 +542,7 @@ export class GovSsoService {
       role: mappedRole,
       position: mappedRole === 'STAFF' ? 'เจ้าหน้าที่ อบต.' : mappedRole === 'ADMIN' ? 'ผู้ดูแลระบบ' : 'ประชาชน',
       department: 'ผู้รับบริการผ่าน Gov Center',
-      phone: iamUser.phone || '',
+      phone: phoneDigits,
       email,
       emailVerified: !!email,
       addressHouseNo: houseNo ? String(houseNo) : undefined,
